@@ -55,6 +55,42 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["pack", src, dest] => {
+      let file = @fs.open(src, mode=ReadOnly)
+      defer file.close()
+      let size = file.size()
+      guard size >= 20 && size <= 32000020 else {
+        fail("MPT1 size outside limits")
+      }
+      @disk.pack(@pt.PeakIndex::open(file.read_exactly(size.to_int())), dest)
+    }
+    ["verify", src] => {
+      let reader = @disk.Reader::open(src)
+      defer reader.close()
+      reader.verify()
+      println(
+        "Verified \{reader.frames} frames, \{reader.rate} Hz, \{reader.channels} channels",
+      )
+    }
+    ["window", src, left, right, w, dest] => {
+      let reader = @disk.Reader::open(src)
+      defer reader.close()
+      let end = if right == "eof" {
+        reader.frames
+      } else {
+        @string.parse_int64(right)
+      }
+      let cols = reader.query(
+        @string.parse_int64(left),
+        end,
+        @string.parse_int(w),
+      )
+      @fs.write_text(
+        dest,
+        ToJson::to_json(cols).stringify(),
+        create_mode=CreateNew,
+      )
+    }
     ["build", src, dest] => {
       let idx = index(src)
       @fs.write_binary(dest, idx.encode(), create_mode=CreateNew)
@@ -83,7 +119,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks build INPUT.wav NEW.mpt | peaks json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT",
+        "usage: peaks build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }

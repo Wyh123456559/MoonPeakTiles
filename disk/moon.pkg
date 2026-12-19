@@ -1,0 +1,14 @@
+import {
+  "Wyh123456559/peaktiles" @pt,
+  "moonbitlang/core/async/fs",
+}
+
+import {
+  "moonbitlang/core/async",
+} for "wbtest"
+
+supported_targets = "+wasm+native"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async/fs" ],
+)

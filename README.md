@@ -47,7 +47,33 @@ end of the recording. Width is 1 through the smaller of 65536 and the number
 of available bins. Column boundaries use floor(i × bins / width). Use the
 returned offsets when annotating. SVG requires normalized audio in [-1,1].
 
-## Limits and storage
+## Paged reads on Wasm and native
+
+Convert an existing MPT1 file once. The new file stores every resolution.
+
+```sh
+moon run cmd/peaks --target wasm -- pack piano.mpt piano.mpt2
+moon run cmd/peaks --target wasm -- window piano.mpt2 16320 32832 129 zoom.json
+moon run cmd/peaks --target wasm -- verify piano.mpt2
+```
+
+Import `Wyh123456559/peaktiles/disk`. Call `pack(index, path)` or
+`Reader::open(path)` in an async function and use `defer reader.close()`.
+Keep the file immutable while open. Opening checks the header and file size.
+`reader.query(start, end, width)` uses the same alignment and width rules
+as MPT1 with Int64 frame offsets (decimal strings in JSON). It reads only
+pages covering the selected tree nodes, retaining one page per level
+per query. `reader.verify()` checks every page for corruption and invalid
+extrema. It cannot certify that a file matches the source recording.
+
+MPT2 has a 24-byte header. It contains the magic, Int32 rate and channel count,
+Int64 frame count and a checksum. Levels run from leaves to root, rounding
+the bin count up at each halving. Each page holds up to 256 bins in MPT1
+ordering with no padding and a trailing checksum. Checksums use Adler-32
+on the Int64 file offset followed by the header or page payload. All numbers
+are little endian. A failed conversion removes its newly created output.
+
+## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count
 and frame count, then pairs of little-endian binary64 minima and maxima in
@@ -59,7 +85,7 @@ after damage. Keep the source identity alongside the index in the host applicati
 WAV input streams in blocks. Opening loads the full index and rebuilds upper levels.
 The cap is 2,000,000 leaf entries across 1–8 channels (about 24 minutes at
 44.1 kHz stereo). The index retains extrema only. Keep the original for samples,
-cue points and metadata. No audio is rewritten. Disk paging, longer tracks,
+cue points and metadata. No audio is rewritten. Longer tracks,
 source-aware caching and BBC format interchange remain future work.
 
 ## Verification and sources

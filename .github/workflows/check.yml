@@ -38,3 +38,6 @@ jobs:
       - run: git diff --no-index --exit-code -- native.mpt portable.mpt
       - run: moon run cmd/peaks --target native --deny-warn -- svg portable.mpt 0 eof 960 overview.svg
       - run: moon run cmd/peaks --target wasm --deny-warn -- json native.mpt 64 256 2 detail.json
+      - run: moon run cmd/peaks --target native --deny-warn -- pack native.mpt piano.mpt2
+      - run: moon run cmd/peaks --target wasm --deny-warn -- verify piano.mpt2
+      - run: moon run cmd/peaks --target native --deny-warn -- window piano.mpt2 16320 32832 129 zoom.json
