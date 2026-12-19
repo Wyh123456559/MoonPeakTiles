@@ -180,6 +180,17 @@ An empty array means no matches. More than 65,536 matches raises an error
 unless the library caller supplies a higher `limit`. This measures amplitude
 and makes no speech classification.
 
+## Preview an edit without decoding audio
+
+`moon run cmd/peaks --target wasm -- splice session.mpt2 edit.mpt2 705600 eof 0 705600`
+swaps the two 16-second takes in the example. Use different recordings for
+audibly distinct takes. The command writes a waveform index only.
+`reader.splice(spans, destination)` copies checked leaf bins in the given
+order, including overlaps and repeats, then rebuilds the zoom levels.
+Each half-open range uses frame offsets. Align both ends to 64 frames.
+Only the final range may end on a partial EOF bin. Unaligned edits need
+the original PCM. The destination must be new.
+
 ## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count

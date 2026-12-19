@@ -26,6 +26,7 @@ pub async fn Reader::open(String) -> Self
 pub async fn Reader::query(Self, Int64, Int64, Int32) -> Array[Window]
 pub async fn Reader::query_ms(Self, Int64, Int64, Int32) -> Array[Window]
 pub async fn Reader::quiet(Self, Double, Int64, limit? : Int32) -> Array[Span]
+pub async fn Reader::splice(Self, ArrayView[Span], String) -> Int64
 pub async fn Reader::verify(Self) -> Unit
 
 #derive(Eq, @debug.Debug, @json.ToJson)
