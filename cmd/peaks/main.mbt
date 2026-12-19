@@ -55,6 +55,10 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["stream", dest, .. sources] => {
+      let frames = @disk.build_wav(sources.to_owned(), dest)
+      println("\{frames} frames indexed")
+    }
     ["pack", src, dest] => {
       let file = @fs.open(src, mode=ReadOnly)
       defer file.close()
@@ -119,7 +123,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }

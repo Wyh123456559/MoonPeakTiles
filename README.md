@@ -47,6 +47,39 @@ end of the recording. Width is 1 through the smaller of 65536 and the number
 of available bins. Column boundaries use floor(i × bins / width). Use the
 returned offsets when annotating. SVG requires normalized audio in [-1,1].
 
+## Long recordings
+
+Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence
+of recording segments. Here the second take repeats the sample for a demo.
+
+```sh
+moon run cmd/peaks --target wasm -- stream session.mpt2 examples/piano.wav examples/piano.wav
+moon run cmd/peaks --target wasm -- verify session.mpt2
+moon run cmd/peaks --target wasm -- window session.mpt2 705536 705664 2 join.json
+```
+
+The output covers 1,411,200 frames. The two columns straddle the join.
+In async MoonBit use `@disk.build_wav(paths, destination)` to get the Int64
+frame count. This path bypasses the MPT1 cap. It consumes up to 64 KiB of
+input per decoder feed and writes complete leaf pages. It folds the stored
+pages into parent levels with bounded buffers and writes the header last.
+Budget about half a byte per frame per channel plus checksums on disk.
+Keep source and destination paths stable and wait for success before reading.
+An ordinary failure closes and removes the new file. An interrupted process
+may leave an incomplete destination. Existing files are never overwritten.
+
+Use nonempty regular RIFF/WAVE files with identical sample rate and channel
+count in matching channel order. No silence, resampling or padding is added
+between segments. RF64 is unsupported. Each segment must fit RIFF's 32-bit
+size field. Float32 inputs get an extra raw pass to reject NaN and infinity
+that the legacy WAV decoder maps to silence. The MPT2 layout caps total
+frames at 2^40. This is a format bound, not a measured capacity.
+
+For a two-hour stress run, pass the 16-second sample 450 times to one
+`stream` command. Expect 317,520,000 frames and verify the entire file,
+then query `317518272 eof 2`. This exercises repeated input, not a single
+multi-gigabyte WAV. MPT2 supports JSON windows. SVG remains an MPT1 command.
+
 ## Paged reads on Wasm and native
 
 Convert an existing MPT1 file once. The new file stores every resolution.
@@ -85,8 +118,8 @@ after damage. Keep the source identity alongside the index in the host applicati
 WAV input streams in blocks. Opening loads the full index and rebuilds upper levels.
 The cap is 2,000,000 leaf entries across 1–8 channels (about 24 minutes at
 44.1 kHz stereo). The index retains extrema only. Keep the original for samples,
-cue points and metadata. No audio is rewritten. Longer tracks,
-source-aware caching and BBC format interchange remain future work.
+cue points and metadata. No audio is rewritten. Source-aware caching
+and BBC format interchange remain future work.
 
 ## Verification and sources
 
@@ -100,4 +133,4 @@ native and Wasm on Linux, macOS and Windows.
   by triangelx, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
   included unchanged as examples/piano.wav. SHA-256
   `9661f81d37c59f230b324b830ab68c0482336af3ec117c92e73108ffb4095f15`.
-- Test vectors are generated in the test file. The project code is MIT licensed.
+- Additional PCM and WAV vectors are generated in tests. The project code is MIT licensed.

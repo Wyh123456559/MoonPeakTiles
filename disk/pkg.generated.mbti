@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub async fn build_wav(Array[String], String) -> Int64
+
 pub async fn pack(@peaktiles.PeakIndex, String) -> Unit
 
 // Errors

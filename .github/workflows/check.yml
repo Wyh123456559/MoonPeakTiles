@@ -41,3 +41,7 @@ jobs:
       - run: moon run cmd/peaks --target native --deny-warn -- pack native.mpt piano.mpt2
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify piano.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- window piano.mpt2 16320 32832 129 zoom.json
+      - run: moon run cmd/peaks --target wasm --deny-warn -- stream direct.mpt2 examples/piano.wav
+      - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
+      - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
+      - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
