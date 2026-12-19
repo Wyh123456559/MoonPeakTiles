@@ -46,6 +46,7 @@ jobs:
       - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
+      - run: moon run cmd/peaks --target native --deny-warn -- quiet joined.mpt2 0.01 22050 pauses.json
       - run: moon run cmd/peaks --target native --deny-warn -- time joined.mpt2 1250 3000 256 view.json
       - name: Install independent RF64 reference tools
         if: runner.os == 'Linux'

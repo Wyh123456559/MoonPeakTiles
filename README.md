@@ -168,6 +168,18 @@ actual frame bounds, so an editor can show the extra context. The largest
 accepted end is the duration rounded up to a whole millisecond. The frame
 API remains strict and width must fit the expanded interval.
 
+## Locate quiet passages
+
+For spans lasting at least half a second at 44.1 kHz, run
+`moon run cmd/peaks --target wasm -- quiet session.mpt2 0.01 22050 pauses.json`.
+`reader.quiet(threshold, min_frames)` scans leaves once and merges consecutive
+bins whose samples in every channel stay within ±threshold (linear amplitude).
+A loud sample excludes its entire bin. The final partial bin counts only its
+actual frames. Results are half-open frame spans with decimal string offsets.
+An empty array means no matches. More than 65,536 matches raises an error
+unless the library caller supplies a higher `limit`. This measures amplitude
+and makes no speech classification.
+
 ## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count
