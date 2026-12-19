@@ -46,6 +46,7 @@ jobs:
       - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
+      - run: moon run cmd/peaks --target native --deny-warn -- preview joined.mpt2 0 eof 960 paged.svg
       - run: moon run cmd/peaks --target native --deny-warn -- recover joined.mpt2 restored.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- verify restored.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- splice joined.mpt2 edit.mpt2 16320 16512 0 16448 16320 16512

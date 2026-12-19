@@ -78,7 +78,7 @@ frames at 2^40. This is a format bound, not a measured capacity.
 For a two-hour stress run, pass the 16-second sample 450 times to one
 `stream` command. Expect 317,520,000 frames and verify the entire file,
 then query `317518272 eof 2`. This exercises repeated input, not a single
-multi-gigabyte WAV. MPT2 supports JSON windows. SVG remains an MPT1 command.
+multi-gigabyte WAV. MPT2 supports JSON windows. Use preview for MPT2 SVG.
 
 ## RF64 input
 
@@ -201,6 +201,15 @@ parent section even when normal opening fails. It checks the header and
 every leaf, refuses trailing bytes and never overwrites an existing file.
 Missing or corrupt leaves require rebuilding from audio. Recovery assumes
 that checksum-valid leaf data is authoritative and cannot recover PCM.
+
+## Draw a paged waveform
+
+`moon run cmd/peaks --target wasm -- preview session.mpt2 0 eof 960 session.svg`
+renders an MPT2 overview without opening the audio. Use the same frame bounds
+as `window` for a detail view. `reader.preview(start, end, width)` returns SVG
+with separate lanes, frame labels and a shared scale of at least ±1 that
+expands for over-range floating-point peaks. Width is capped at 8192 columns
+and cannot exceed the number of bins.
 
 ## MPT1 limits and storage
 

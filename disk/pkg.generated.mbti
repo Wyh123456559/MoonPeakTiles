@@ -25,6 +25,7 @@ pub struct Reader {
 }
 pub fn Reader::close(Self) -> Unit
 pub async fn Reader::open(String) -> Self
+pub async fn Reader::preview(Self, Int64, Int64, Int32) -> String
 pub async fn Reader::query(Self, Int64, Int64, Int32) -> Array[Window]
 pub async fn Reader::query_ms(Self, Int64, Int64, Int32) -> Array[Window]
 pub async fn Reader::quiet(Self, Double, Int64, limit? : Int32) -> Array[Span]
