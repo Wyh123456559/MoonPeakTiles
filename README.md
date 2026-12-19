@@ -68,10 +68,10 @@ Keep source and destination paths stable and wait for success before reading.
 An ordinary failure closes and removes the new file. An interrupted process
 may leave an incomplete destination. Existing files are never overwritten.
 
-Use nonempty regular RIFF/WAVE files with identical sample rate and channel
+Use nonempty regular RIFF/WAVE or RF64 files with identical sample rate and channel
 count in matching channel order. No silence, resampling or padding is added
-between segments. RF64 is unsupported. Each segment must fit RIFF's 32-bit
-size field. Float32 inputs get an extra raw pass to reject NaN and infinity
+between segments. RIFF segments must fit their 32-bit size field.
+RIFF float32 inputs get an extra raw pass to reject NaN and infinity
 that the legacy WAV decoder maps to silence. The MPT2 layout caps total
 frames at 2^40. This is a format bound, not a measured capacity.
 
@@ -79,6 +79,32 @@ For a two-hour stress run, pass the 16-second sample 450 times to one
 `stream` command. Expect 317,520,000 frames and verify the entire file,
 then query `317518272 eof 2`. This exercises repeated input, not a single
 multi-gigabyte WAV. MPT2 supports JSON windows. SVG remains an MPT1 command.
+
+## RF64 input
+
+The MPT2 `stream` command and `disk.build_wav` detect RF64 by signature.
+Try a small file using FFmpeg with RF64 forced on.
+
+```sh
+ffmpeg -n -i examples/piano.wav -c:a pcm_s32le -rf64 always sample.wav
+moon run cmd/peaks --target wasm -- stream sample.mpt2 sample.wav
+moon run cmd/peaks --target wasm -- window sample.mpt2 0 eof 512 sample.json
+```
+
+The reader follows the [EBU Tech 3306 RF64 layout](https://tech.ebu.ch/docs/tech/tech3306v1_1.pdf).
+It requires the RF64 size sentinel, a leading ds64 with exact file and
+data lengths, up to 4096 table entries, one fmt and one nonempty data chunk.
+Repeated metadata IDs consume their size entries in order. Non-audio chunks
+are skipped with RIFF padding. The index describes samples only and does
+not copy metadata or interpret speaker masks. Zero ds64 sample count means
+unspecified. Nonzero counts must agree with the complete frame count.
+
+Supported encodings are unsigned PCM8, signed little-endian PCM16/24/32
+and finite IEEE float32 including 40-byte extensible formats with full
+valid bits. Compressed streams, multiple data chunks, BW64 and Wave64 are
+outside this profile. Legacy MPT1 `build` still takes RIFF only. The RF64
+parser and block decoder use the format specification directly. Test inputs
+are generated locally. FFmpeg is optional and is not linked to the library.
 
 ## Paged reads on Wasm and native
 

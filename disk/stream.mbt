@@ -75,6 +75,10 @@ async fn Leaves::consume(self : Leaves, path : String) -> Unit {
   defer src.close()
   guard src.kind() == @fs.Regular else { fail("expected a regular WAV file") }
   let size = src.size()
+  if size >= 4L && src.at(0L).read_exactly(4) == b"RF64" {
+    self.consume_rf64(src, size)
+    return
+  }
   guard size >= 12L && size <= 4294967303L else {
     fail("expected a single RIFF/WAVE file, split larger sources first")
   }
