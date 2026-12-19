@@ -158,6 +158,16 @@ ordering with no padding and a trailing checksum. Checksums use Adler-32
 on the Int64 file offset followed by the header or page payload. All numbers
 are little endian. A failed conversion removes its newly created output.
 
+## Millisecond viewports
+
+For the interval from 1.25 to 3 seconds run
+`moon run cmd/peaks --target wasm -- time session.mpt2 1250 3000 256 view.json`.
+`reader.query_ms(start_ms, end_ms, width)` rounds the requested half-open
+interval outward to whole bins and clips the last bin to EOF. JSON reports
+actual frame bounds, so an editor can show the extra context. The largest
+accepted end is the duration rounded up to a whole millisecond. The frame
+API remains strict and width must fit the expanded interval.
+
 ## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count

@@ -55,6 +55,20 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["time", src, left, right, w, dest] => {
+      let reader = @disk.Reader::open(src)
+      defer reader.close()
+      let cols = reader.query_ms(
+        @string.parse_int64(left),
+        @string.parse_int64(right),
+        @string.parse_int(w),
+      )
+      @fs.write_text(
+        dest,
+        ToJson::to_json(cols).stringify(),
+        create_mode=CreateNew,
+      )
+    }
     ["stream", dest, .. sources] => {
       let frames = @disk.build_wav(sources.to_owned(), dest)
       println("\{frames} frames indexed")
@@ -123,7 +137,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }
