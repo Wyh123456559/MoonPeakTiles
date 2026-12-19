@@ -29,6 +29,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: moon update
       - run: moon fmt --check
+      - run: moon fmt checks/rf64.mbtx --check
       - run: moon info
       - run: git diff --exit-code
       - run: moon check --target wasm,wasm-gc,js,native --deny-warn
@@ -45,3 +46,13 @@ jobs:
       - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
+      - name: Install independent RF64 reference tools
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Check a single RF64 file against FFmpeg
+        if: runner.os == 'Linux'
+        run: moon run --deny-warn checks/rf64.mbtx -- ${{ github.event_name == 'pull_request' && 'small' || 'large' }}

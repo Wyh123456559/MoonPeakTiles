@@ -106,6 +106,32 @@ outside this profile. Legacy MPT1 `build` still takes RIFF only. The RF64
 parser and block decoder use the format specification directly. Test inputs
 are generated locally. FFmpeg is optional and is not linked to the library.
 
+### Verify a single recording beyond 4 GiB
+
+Install [FFmpeg and ffprobe](https://ffmpeg.org/download.html) on PATH.
+Run from the repository root. The large check needs at least 5 GiB free in
+the temporary directory and a filesystem supporting files larger than 4 GiB.
+
+```sh
+moon run --deny-warn checks/rf64.mbtx -- small
+moon run --deny-warn checks/rf64.mbtx -- large
+```
+
+The large check uses FFmpeg to repeat the bundled CC0 recording 1,522
+times into **one** mono PCM32 RF64 file at 44,100 Hz. Its audio payload
+alone is 4,295,692,800 bytes. Container overhead varies by FFmpeg version.
+The check compares the frame count with ffprobe, builds a Wasm MPT2 index
+from that single path, verifies every page and queries the final 16 seconds
+from frame 1,073,217,600 to 1,073,923,200. This window crosses the 4 GiB
+byte boundary. A separate FFmpeg decode supplies 705,600 samples for an
+exact comparison of both endpoints and extrema of all 11,025 columns.
+Only this window receives an independent sample comparison. The small run
+checks the same workflow with one 16-second recording.
+
+Both runs remove temporary files on normal completion or a caught failure.
+Linux CI selects the large run on push and the small run on pull requests.
+The other systems run the generated RF64 fixtures in the disk package tests.
+
 ## Paged reads on Wasm and native
 
 Convert an existing MPT1 file once. The new file stores every resolution.

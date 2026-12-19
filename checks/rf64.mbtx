@@ -1,0 +1,152 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn run(tool : String, args : Array[String]) -> String {
+  let result = @process.run(tool, args[:], stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+    true
+  })
+  guard result.exit_code == 0 else { fail("\{tool}: \{result.stderr_text()}") }
+  result.stdout_text()
+}
+
+///|
+/// Compare every 64-frame column to a separate FFmpeg s32le decode.
+/// Accumulate signed samples using arithmetic, independent of disk.word.
+fn compare(raw : Bytes, text : String, start : Int64) -> Unit raise {
+  guard raw.length() == 2822400 else {
+    fail("expected exactly 16 s of mono s32le")
+  }
+  guard @json.parse(text) is Array(cols) && cols.length() == 11025 else {
+    fail("wrong number of columns")
+  }
+  for i, col in cols {
+    guard col
+      is {
+        "start": String(left),
+        "end": String(right),
+        "peaks": [{ "low": Number(low, ..), "high": Number(high, ..), .. }],
+        ..
+      } else {
+      fail("bad column \{i}")
+    }
+    let frame = start + i.to_int64() * 64L
+    assert_eq(left, frame.to_string())
+    assert_eq(right, (frame + 64L).to_string())
+    let mut min = 1.0
+    let mut max = -1.0
+    for sample in 0..<64 {
+      let j = (i * 64 + sample) * 4
+      let mut v = raw[j + 3].to_int()
+      if v >= 128 {
+        v -= 256
+      }
+      for k in 0..<3 {
+        v = v * 256 + raw[j + 2 - k].to_int()
+      }
+      let x = v.to_double() / 2147483648.0
+      if x < min {
+        min = x
+      }
+      if x > max {
+        max = x
+      }
+    }
+    guard low == min && high == max else {
+      fail("FFmpeg peak mismatch at frame \{frame}")
+    }
+  }
+}
+
+///|
+async fn main {
+  let large = match @env.args()[1:] {
+    ["large"] => true
+    ["small"] => false
+    _ =>
+      fail(
+        "choose small or large (large requires 5 GiB of free temporary storage)",
+      )
+  }
+  let dir = @fs.tmpdir(prefix="peaktiles-rf64")
+  defer @fs.remove(dir, recursive=true)
+  let wav = dir + "/single.wav"
+  let index = dir + "/single.mpt2"
+  let out = dir + "/window.json"
+  let raw = dir + "/ref.pcm"
+  let loops = if large { 1521 } else { 0 }
+  let start = loops.to_int64() * 705600L
+  let frames = start + 705600L
+  ignore(
+    run("ffmpeg", [
+      "-v",
+      "error",
+      "-n",
+      "-stream_loop",
+      loops.to_string(),
+      "-i",
+      "examples/piano.wav",
+      "-ac",
+      "1",
+      "-c:a",
+      "pcm_s32le",
+      "-rf64",
+      "always",
+      wav,
+    ]),
+  )
+  let size = @fs.file_size(wav)
+  let header = size - frames * 4L
+  guard header >= 80L && header < 65536L else {
+    fail("unexpected RF64 overhead")
+  }
+  if large {
+    guard start * 4L + header < 4294967296L && frames * 4L > 4294967296L else {
+      fail("last interval must cross 4 GiB")
+    }
+  }
+  let probe = run("ffprobe", [
+    "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration_ts",
+    "-of", "default=nw=1:nk=1", wav,
+  ])
+  assert_eq(probe.trim().to_owned(), frames.to_string())
+  println("ffprobe confirmed \{frames} frames in one \{size} byte file")
+  async fn peaks(args : Array[String]) -> String {
+    run(
+      "moon",
+      [
+        "run", "cmd/peaks", "--target", "wasm", "--release", "--deny-warn", "--",
+        ..args,
+      ],
+    )
+  }
+  println(peaks(["stream", index, wav]))
+  println(peaks(["verify", index]))
+  ignore(peaks(["window", index, start.to_string(), "eof", "11025", out]))
+  ignore(
+    run("ffmpeg", [
+      "-v",
+      "error",
+      "-n",
+      "-ss",
+      (loops * 16).to_string(),
+      "-i",
+      wav,
+      "-t",
+      "16",
+      "-f",
+      "s32le",
+      raw,
+    ]),
+  )
+  compare(@fs.read_binary(raw), @fs.read_text(out), start)
+  println(
+    "Matched 11025 columns against 705600 independently decoded samples through EOF",
+  )
+}
