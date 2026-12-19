@@ -55,6 +55,12 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["audit", src] => {
+      let reader = @disk.Reader::open(src)
+      defer reader.close()
+      reader.audit()
+      println("Checked every level for \{reader.frames} frames")
+    }
     ["preview", src, left, right, w, dest] => {
       let reader = @disk.Reader::open(src)
       defer reader.close()
@@ -185,7 +191,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }

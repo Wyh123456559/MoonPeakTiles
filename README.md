@@ -211,6 +211,16 @@ with separate lanes, frame labels and a shared scale of at least ±1 that
 expands for over-range floating-point peaks. Width is capped at 8192 columns
 and cannot exceed the number of bins.
 
+## Check consistency across zoom levels
+
+Run `moon run cmd/peaks --target wasm -- audit session.mpt2` or call
+`reader.audit()` to validate checksums and recompute the extrema relationships
+between every pair of adjacent levels. This reads intermediate levels twice
+and retains a parent and child page at a time. A mismatch identifies the
+zero-based parent level and bin and one-based channel. A valid checksum
+alone cannot catch stale data from another build. Neither check proves
+source identity. Use `recover` only if you trust the leaves.
+
 ## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count

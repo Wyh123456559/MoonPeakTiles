@@ -23,6 +23,7 @@ pub struct Reader {
   frames : Int64
   // private fields
 }
+pub async fn Reader::audit(Self) -> Unit
 pub fn Reader::close(Self) -> Unit
 pub async fn Reader::open(String) -> Self
 pub async fn Reader::preview(Self, Int64, Int64, Int32) -> String
