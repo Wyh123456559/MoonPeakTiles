@@ -17,6 +17,11 @@ pub(all) struct Window {
 
 ///|
 pub async fn Reader::open(path : String) -> Reader {
+  open_index(path, false)
+}
+
+///|
+async fn open_index(path : String, recover : Bool) -> Reader {
   let file = @fs.open(path, mode=ReadOnly)
   let mut ready = false
   defer (if !ready { file.close() })
@@ -28,7 +33,12 @@ pub async fn Reader::open(path : String) -> Reader {
   }
   validate(data, 0L)
   let meta = layout(word(data, 4), word(data, 8), get64(data, 12))
-  guard size == meta.size else {
+  let leaf_end = if meta.levels.length() > 1 {
+    meta.levels[1].offset
+  } else {
+    meta.size
+  }
+  guard size == meta.size || (recover && size >= leaf_end && size < meta.size) else {
     fail("MPT2 length mismatch, expected \{meta.size} bytes")
   }
   ready = true

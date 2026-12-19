@@ -55,6 +55,10 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["recover", src, dest] => {
+      let frames = @disk.recover(src, dest)
+      println("Rebuilt zoom levels for \{frames} frames")
+    }
     ["splice", src, dest, .. bounds] => {
       guard bounds.length() % 2 == 0 else { fail("supply START END pairs") }
       let reader = @disk.Reader::open(src)
@@ -166,7 +170,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }

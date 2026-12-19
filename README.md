@@ -191,6 +191,17 @@ Each half-open range uses frame offsets. Align both ends to 64 frames.
 Only the final range may end on a partial EOF bin. Unaligned edits need
 the original PCM. The destination must be new.
 
+## Recover lost zoom levels
+
+`moon run cmd/peaks --target wasm -- recover session.mpt2 restored.mpt2`
+recomputes all zoom levels from the original leaf pages. Run `verify` on the
+new file. The library call `@disk.recover(source, destination)` returns
+the frame count. Recovery accepts damaged parent pages or a truncated
+parent section even when normal opening fails. It checks the header and
+every leaf, refuses trailing bytes and never overwrites an existing file.
+Missing or corrupt leaves require rebuilding from audio. Recovery assumes
+that checksum-valid leaf data is authoritative and cannot recover PCM.
+
 ## MPT1 limits and storage
 
 MPT1 stores ASCII magic, positive little-endian signed 32-bit rate, channel count
