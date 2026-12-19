@@ -1,0 +1,46 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Wyh123456559/peaktiles"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Column {
+  start : Int32
+  end : Int32
+  peaks : Array[Peak]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Peak {
+  low : Double
+  high : Double
+}
+
+pub struct PeakBuilder {
+  // private fields
+}
+pub fn PeakBuilder::finish(Self) -> PeakIndex raise
+pub fn PeakBuilder::new(Int32, Int32) -> Self raise
+pub fn PeakBuilder::push(Self, ArrayView[Double]) -> Unit raise
+
+pub struct PeakIndex {
+  rate : Int32
+  channels : Int32
+  frames : Int32
+  // private fields
+}
+pub fn PeakIndex::encode(Self) -> Bytes
+pub fn PeakIndex::open(Bytes) -> Self raise
+pub fn PeakIndex::query(Self, Int32, Int32, Int32) -> Array[Column] raise
+
+// Type aliases
+
+// Traits

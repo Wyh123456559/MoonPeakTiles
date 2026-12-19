@@ -1,0 +1,40 @@
+name: Waveform checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
+        run: choco install unzip --yes --no-progress
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f
+        with:
+          version: 1.0.0-rc2+ca74ebe6d
+          core-version: 1.0.0-rc2+ca74ebe6d
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: moon update
+      - run: moon fmt --check
+      - run: moon info
+      - run: git diff --exit-code
+      - run: moon check --target wasm,wasm-gc,js,native --deny-warn
+      - run: moon test --target wasm,wasm-gc,js,native --deny-warn
+      - run: moon run cmd/peaks --target native --deny-warn -- build examples/piano.wav native.mpt
+      - run: moon run cmd/peaks --target wasm --deny-warn -- build examples/piano.wav portable.mpt
+      - run: git diff --no-index --exit-code -- native.mpt portable.mpt
+      - run: moon run cmd/peaks --target native --deny-warn -- svg portable.mpt 0 eof 960 overview.svg
+      - run: moon run cmd/peaks --target wasm --deny-warn -- json native.mpt 64 256 2 detail.json
