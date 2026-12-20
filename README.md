@@ -9,6 +9,18 @@ annotation tool can inspect the two channels separately without decoding the WAV
 Use MoonBit 1.0.0-rc2+ca74ebe6d. Run `moon update` for the registry on first use.
 Use fresh output paths on every run. The CLI refuses to overwrite files.
 
+Generate an offline waveform report from a supported WAV or RF64 recording:
+
+```sh
+moon run examples/review --target wasm -- examples/piano.wav review.html
+```
+
+Open `review.html` in a browser. Each channel links to the first section
+containing its largest absolute peak. Expand any of up to 16 sections to
+inspect local detail. The report embeds SVG waveforms and contains no audio.
+
+For separate index, SVG and JSON files:
+
 ```sh
 moon run cmd/peaks --target wasm -- build examples/piano.wav piano.mpt
 moon run cmd/peaks --target wasm -- svg piano.mpt 0 eof 960 overview.svg
