@@ -18,6 +18,22 @@ pub(all) struct Column {
   peaks : Array[Peak]
 }
 
+pub struct EnergyBuilder {
+  // private fields
+}
+pub fn EnergyBuilder::finish(Self) -> EnergyIndex raise
+pub fn EnergyBuilder::new(Int32, Int32, block? : Int32) -> Self raise
+pub fn EnergyBuilder::push(Self, ArrayView[Double]) -> Unit raise
+
+pub struct EnergyIndex {
+  rate : Int32
+  channels : Int32
+  block : Int32
+  frames : Int64
+  // private fields
+}
+pub fn EnergyIndex::rms(Self, Int64, Int64) -> Array[Double] raise
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Peak {
   low : Double

@@ -70,16 +70,20 @@ async fn Leaves::append(self : Leaves, pcm : @wav.FloatBuffer) -> Unit {
 }
 
 ///|
-async fn Leaves::consume(self : Leaves, path : String) -> Unit {
+async fn scan_audio(
+  path : String,
+  remaining : Int64,
+  accept : async (@wav.FloatBuffer) -> Unit,
+) -> Unit {
   let src = @fs.open(path, mode=ReadOnly)
   defer src.close()
   guard src.kind() == @fs.Regular else { fail("expected a regular WAV file") }
   let size = src.size()
   if size >= 4L && src.at(0L).read_exactly(4) == b"RF64" {
-    self.consume_rf64(src, size)
+    read_rf64(src, size, remaining, accept)
     return
   }
-  read_riff(src, size, pcm => self.append(pcm))
+  read_riff(src, size, accept)
 }
 
 ///|
@@ -208,7 +212,7 @@ async fn stream_into(paths : Array[String], file : @fs.File) -> Int64 {
     row: [],
   }
   for i, path in paths {
-    leaves.consume(path) catch {
+    scan_audio(path, 1099511627776L - leaves.frames, pcm => leaves.append(pcm)) catch {
       e => raise audio_error(e, path, i + 1)
     }
   }

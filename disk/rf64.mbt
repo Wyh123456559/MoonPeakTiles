@@ -70,10 +70,11 @@ fn decode(b : Bytes, i : Int32, f : Format) -> Double {
 ///|
 /// Validate the entire chunk directory before feeding the first frame.
 /// Sentinel entries for non-data chunks are resolved in table order per ID.
-async fn Leaves::consume_rf64(
-  self : Leaves,
+async fn read_rf64(
   file : @fs.File,
   size : Int64,
+  remaining_frames : Int64,
+  accept : async (@wav.FloatBuffer) -> Unit,
 ) -> Unit {
   guard size >= 48L else { fail("truncated RF64 header") }
   let h = file.at(0L).read_exactly(48)
@@ -153,7 +154,7 @@ async fn Leaves::consume_rf64(
   let declared = get64(h, 36)
   guard length % stride == 0L &&
     (declared == 0L || declared == count) &&
-    count <= 1099511627776L - self.frames else {
+    count <= remaining_frames else {
     fail(
       "partial RF64 frame, inconsistent sample count or index limit exceeded",
     )
@@ -179,7 +180,7 @@ async fn Leaves::consume_rf64(
         }
       }
     }
-    self.append(@wav.FloatBuffer::new(f.channels, f.rate, pcm))
+    accept(@wav.FloatBuffer::new(f.channels, f.rate, pcm))
     remaining -= n.to_int64()
   }
 }

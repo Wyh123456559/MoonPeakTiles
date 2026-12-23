@@ -59,6 +59,20 @@ end of the recording. Width is 1 through the smaller of 65536 and the number
 of available bins. Column boundaries use floor(i × bins / width). Use the
 returned offsets when annotating. SVG requires normalized audio in [-1,1].
 
+## Energy from PCM
+
+Use `let e = @disk.energy(path, block=1024)` for one WAV or RF64 file.
+Call `e.rms(0L, e.frames)` or select a half-open frame range aligned to
+the block size. The last block can end at EOF. RMS uses the actual frame
+count, including a partial tail. This in-memory index stores a hierarchy
+of sums of squares. MPT1 and MPT2 remain peak-only formats.
+
+For interleaved samples use `@pt.EnergyBuilder::new(rate, channels, block=1024)`,
+then `push` and `finish`. Supply finite samples in float32 amplitude range
+(zero or magnitudes from 1e-45 to float32 max), 1–8 channels, 1–1048576
+frames per block and at most 1,000,000 channel bins. Increase the block
+size for long recordings.
+
 ## Long recordings
 
 Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence
