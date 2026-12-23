@@ -11,7 +11,21 @@ import {
 // Errors
 
 // Types and methods
-#derive(Eq, @debug.Debug, @json.ToJson)
+#derive(Eq, @debug.Debug)
+pub struct Balance {
+  first : Int32
+  second : Int32
+  frames : Int64
+  rms_first : Double
+  rms_second : Double
+  difference_db : Double?
+  correlation : Double?
+  inversion_risk : Bool
+  silent_channel : Int32?
+}
+pub impl @json.ToJson for Balance
+
+#derive(Eq, @debug.Debug)
 pub struct ChannelStats {
   mean : Double
   peak : Double
@@ -20,6 +34,7 @@ pub struct ChannelStats {
   rms_dbfs : Double?
   crest : Double?
 }
+pub impl @json.ToJson for ChannelStats
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Clip {
@@ -60,6 +75,13 @@ pub struct EnergyIndex {
 pub fn EnergyIndex::pauses(Self, Int64, gap? : Int64, ceiling? : Double) -> PauseReport raise
 pub fn EnergyIndex::rms(Self, Int64, Int64) -> Array[Double] raise
 pub fn EnergyIndex::stats(Self, Int64, Int64) -> Array[ChannelStats] raise
+
+pub struct PairMeter {
+  // private fields
+}
+pub fn PairMeter::finish(Self) -> Balance raise
+pub fn PairMeter::new(Int32, Int32, Int32) -> Self raise
+pub fn PairMeter::push(Self, ArrayView[Double]) -> Unit raise
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Pause {

@@ -1,5 +1,5 @@
 ///|
-#derive(ToJson, Debug, Eq)
+#derive(Debug, Eq)
 pub struct ChannelStats {
   mean : Double
   peak : Double
@@ -7,6 +7,26 @@ pub struct ChannelStats {
   peak_dbfs : Double?
   rms_dbfs : Double?
   crest : Double?
+}
+
+///|
+fn[T : ToJson] metric(x : T?) -> Json {
+  match x {
+    Some(v) => ToJson::to_json(v)
+    None => Json::null()
+  }
+}
+
+///|
+pub impl ToJson for ChannelStats with fn to_json(self) {
+  {
+    "mean": ToJson::to_json(self.mean),
+    "peak": ToJson::to_json(self.peak),
+    "rms": ToJson::to_json(self.rms),
+    "peak_dbfs": metric(self.peak_dbfs),
+    "rms_dbfs": metric(self.rms_dbfs),
+    "crest": metric(self.crest),
+  }
 }
 
 ///|

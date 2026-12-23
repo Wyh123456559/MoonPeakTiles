@@ -21,6 +21,18 @@ fn svg(cols : Array[@pt.Column]) -> String raise {
 ///|
 async fn run(args : Array[String]) -> Unit {
   match args {
+    ["balance", src, first, second, dest] => {
+      let pair = @disk.balance(
+        src,
+        @string.parse_int(first),
+        @string.parse_int(second),
+      )
+      @fs.write_text(
+        dest,
+        ToJson::to_json(pair).stringify(),
+        create_mode=CreateNew,
+      )
+    }
     ["pauses", src, block, duration, gap, dest] => {
       let e = @disk.energy(src, block=@string.parse_int(block))
       let report = e.pauses(
@@ -198,7 +210,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks pauses INPUT.wav BLOCK MIN_FRAMES GAP NEW.json | clips INPUT.wav AMPLITUDE MIN_FRAMES NEW.json | stats INPUT.wav BLOCK NEW.json | track NEW.mpt2 INPUT.wav... | check-sources INDEX INPUT.wav... | audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks balance INPUT.wav FIRST SECOND NEW.json | pauses INPUT.wav BLOCK MIN_FRAMES GAP NEW.json | clips INPUT.wav AMPLITUDE MIN_FRAMES NEW.json | stats INPUT.wav BLOCK NEW.json | track NEW.mpt2 INPUT.wav... | check-sources INDEX INPUT.wav... | audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }

@@ -48,6 +48,10 @@ jobs:
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- track tracked.mpt2 examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- check-sources tracked.mpt2 examples/piano.wav
+      - run: moon run cmd/peaks --target native --deny-warn -- stats examples/piano.wav 1024 levels.json
+      - run: moon run cmd/peaks --target wasm --deny-warn -- clips examples/piano.wav 0.999 3 clips.json
+      - run: moon run cmd/peaks --target native --deny-warn -- pauses examples/piano.wav 441 22050 882 pauses.json
+      - run: moon run cmd/peaks --target wasm --deny-warn -- balance examples/piano.wav 1 2 pair.json
       - run: moon run examples/review --target native --deny-warn -- examples/piano.wav review.html
       - run: moon run examples/review --target wasm --deny-warn -- examples/piano.wav review-wasm.html
       - run: moon run cmd/peaks --target native --deny-warn -- audit joined.mpt2

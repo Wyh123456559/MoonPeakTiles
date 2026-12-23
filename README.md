@@ -104,6 +104,17 @@ the ceiling). It leaves at twice the entry level or higher. Inspect the
 reported thresholds before treating the intervals as editing suggestions.
 This is a level detector and cannot identify speech.
 
+### Compare a channel pair
+
+Run `moon run cmd/peaks --target wasm -- balance examples/piano.wav 1 2 pair.json`.
+Use `@disk.balance(path, first, second)` or stream PCM through `PairMeter`.
+Channel numbers start at one. The result includes two linear RMS values,
+their difference in dB (first minus second) and zero-lag Pearson correlation.
+The difference is null for zero energy on either side. A constant channel
+makes correlation undefined (null). Exactly one silent side is identified
+by channel number. A correlation at or below -0.9 flags possible inversion
+for listening review. The meter applies no delay correction.
+
 ## Long recordings
 
 Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence
