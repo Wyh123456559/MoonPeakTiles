@@ -94,7 +94,7 @@ Use `ClipDetector` to feed live PCM and snapshot runs including the open tail.
 
 ### Estimate pauses
 
-Run `moon run cmd/peaks --target wasm -- pauses examples/piano.wav 441 22050 882 pauses.json`.
+Run `moon run cmd/peaks --target wasm -- pauses examples/piano.wav 441 22050 882 adaptive.json`.
 Here blocks are 10 ms. Bridge gaps up to 20 ms and keep spans of at least
 500 ms including those gaps. `e.pauses(minimum, gap=0L, ceiling=0.02)`
 takes durations in frames. It measures the loudest channel RMS per block,
