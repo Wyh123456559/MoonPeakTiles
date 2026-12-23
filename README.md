@@ -92,6 +92,18 @@ Channel numbers start at 1 and frame ranges are zero-based and half-open.
 Events are returned in completion order, with a default limit of 65536.
 Use `ClipDetector` to feed live PCM and snapshot runs including the open tail.
 
+### Estimate pauses
+
+Run `moon run cmd/peaks --target wasm -- pauses examples/piano.wav 441 22050 882 pauses.json`.
+Here blocks are 10 ms. Bridge gaps up to 20 ms and keep spans of at least
+500 ms including those gaps. `e.pauses(minimum, gap=0L, ceiling=0.02)`
+takes durations in frames. It measures the loudest channel RMS per block,
+uses the lower tenth percentile as a recording-wide noise estimate and
+enters quiet at or below twice that estimate (floor 0.00001, then capped by
+the ceiling). It leaves at twice the entry level or higher. Inspect the
+reported thresholds before treating the intervals as editing suggestions.
+This is a level detector and cannot identify speech.
+
 ## Long recordings
 
 Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence

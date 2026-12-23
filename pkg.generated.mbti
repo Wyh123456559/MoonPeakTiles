@@ -57,8 +57,23 @@ pub struct EnergyIndex {
   frames : Int64
   // private fields
 }
+pub fn EnergyIndex::pauses(Self, Int64, gap? : Int64, ceiling? : Double) -> PauseReport raise
 pub fn EnergyIndex::rms(Self, Int64, Int64) -> Array[Double] raise
 pub fn EnergyIndex::stats(Self, Int64, Int64) -> Array[ChannelStats] raise
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Pause {
+  start : Int64
+  end : Int64
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct PauseReport {
+  noise_rms : Double
+  enter : Double
+  leave : Double
+  pauses : Array[Pause]
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Peak {
