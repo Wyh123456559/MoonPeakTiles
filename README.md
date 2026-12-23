@@ -92,6 +92,26 @@ For a two-hour stress run, pass the 16-second sample 450 times to one
 then query `317518272 eof 2`. This exercises repeated input, not a single
 multi-gigabyte WAV. MPT2 supports JSON windows. Use preview for MPT2 SVG.
 
+## Check a cached recording
+
+```sh
+moon run cmd/peaks --target wasm -- track take.mpt2 examples/piano.wav
+moon run cmd/peaks --target wasm -- check-sources take.mpt2 examples/piano.wav
+```
+
+`@disk.build_tracked(paths, dest)` creates a regular MPT2 and a 68-byte
+`dest.sources` file. Call `@disk.check_sources(paths, dest)` before reuse.
+It requires both files. A missing or stale record requires a fresh build.
+The record contains `MPS1`, then two 32-byte SHA-256 digests for the ordered
+sources and the index respectively. Each file contributes its 64-bit
+little-endian byte length followed by all bytes, including metadata.
+Renaming a source is fine. Reordering distinct files or changing samples
+inside a peak range invalidates the record.
+
+Keep input and output paths stable during each call. Tracking adds two full
+source reads to construction and one to verification. The record detects
+stale data in a trusted cache. It does not authenticate the producer.
+
 ### Input diagnostics
 
 Catch `@disk.NonFinite(path~, segment~, frame~, channel~, offset~)` for bad
@@ -263,7 +283,8 @@ Run `moon fmt --check`, `moon info`, then `moon check` and `moon test` with
 `--target wasm,wasm-gc,js,native --deny-warn`. CI compares indexes produced by
 native and Wasm on Linux, macOS and Windows.
 
-- CLI dependency [Ridge-Lab/moonwavkit 0.2.0](https://mooncakes.io/docs/Ridge-Lab/moonwavkit/)
+- [moonbitlang/x 0.5.7](https://github.com/moonbitlang/x) (Apache-2.0) supplies streaming SHA-256.
+- [Ridge-Lab/moonwavkit 0.2.0](https://mooncakes.io/docs/Ridge-Lab/moonwavkit/)
   (MIT) supplies WAV decoding. The index and tests do not call its waveform helpers.
 - [Emotional piano.wav](https://commons.wikimedia.org/wiki/File:Emotional_piano.wav)
   by triangelx, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),

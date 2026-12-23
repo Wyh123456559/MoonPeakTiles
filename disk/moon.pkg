@@ -1,5 +1,6 @@
 import {
   "Ridge-Lab/moonwavkit" @wav,
+  "moonbitlang/x/crypto",
   "Wyh123456559/peaktiles" @pt,
   "moonbitlang/core/async/fs",
 }

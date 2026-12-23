@@ -89,6 +89,14 @@ async fn run(args : Array[String]) -> Unit {
         create_mode=CreateNew,
       )
     }
+    ["track", dest, .. sources] => {
+      let frames = @disk.build_tracked(sources.to_owned(), dest)
+      println("\{frames} frames indexed with source record")
+    }
+    ["check-sources", index, .. sources] => {
+      @disk.check_sources(sources.to_owned(), index)
+      println("Index and ordered sources match")
+    }
     ["stream", dest, .. sources] => {
       let frames = @disk.build_wav(sources.to_owned(), dest)
       println("\{frames} frames indexed")
@@ -157,7 +165,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks track NEW.mpt2 INPUT.wav... | check-sources INDEX INPUT.wav... | audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }
