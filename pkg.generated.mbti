@@ -12,6 +12,16 @@ import {
 
 // Types and methods
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub struct ChannelStats {
+  mean : Double
+  peak : Double
+  rms : Double
+  peak_dbfs : Double?
+  rms_dbfs : Double?
+  crest : Double?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Column {
   start : Int32
   end : Int32
@@ -33,6 +43,7 @@ pub struct EnergyIndex {
   // private fields
 }
 pub fn EnergyIndex::rms(Self, Int64, Int64) -> Array[Double] raise
+pub fn EnergyIndex::stats(Self, Int64, Int64) -> Array[ChannelStats] raise
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Peak {

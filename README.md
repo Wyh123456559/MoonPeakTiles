@@ -73,6 +73,14 @@ then `push` and `finish`. Supply finite samples in float32 amplitude range
 frames per block and at most 1,000,000 channel bins. Increase the block
 size for long recordings.
 
+### Channel statistics
+
+Run `moon run cmd/peaks --target wasm -- stats examples/piano.wav 1024 levels.json`.
+The array follows channel order. `e.stats(start, end)` returns the signed
+mean (DC offset), absolute sample peak, linear RMS, peak/RMS crest factor,
+and dBFS relative to amplitude 1. Silence has null dBFS and crest factor.
+Floating-point levels above full scale retain positive dBFS.
+
 ## Long recordings
 
 Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence

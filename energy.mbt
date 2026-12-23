@@ -1,6 +1,8 @@
 ///|
 priv struct Moment {
   mut squares : Double
+  mut sum : Double
+  mut peak : Double
 }
 
 ///|
@@ -71,12 +73,15 @@ pub fn EnergyBuilder::push(
   for i in 0..<count {
     if self.frames % step == 0L {
       for _ in 0..<c {
-        self.bins.push({ squares: 0.0, })
+        self.bins.push({ squares: 0.0, sum: 0.0, peak: 0.0, })
       }
     }
     for ch in 0..<c {
       let x = samples[i * c + ch]
-      self.bins[self.bins.length() - c + ch].squares += x * x
+      let m = self.bins[self.bins.length() - c + ch]
+      m.squares += x * x
+      m.sum += x
+      m.peak = m.peak.max(x.abs())
     }
     self.frames += 1L
   }
@@ -86,7 +91,11 @@ pub fn EnergyBuilder::push(
 pub fn EnergyBuilder::finish(self : EnergyBuilder) -> EnergyIndex raise {
   guard self.frames > 0L else { fail("no PCM frames") }
   let c = self.channels
-  let mut row = self.bins.map(m => Moment::{ squares: m.squares, })
+  let mut row = self.bins.map(m => Moment::{
+    squares: m.squares,
+    sum: m.sum,
+    peak: m.peak,
+  })
   let levels = [row]
   while row.length() > c {
     let next = []
@@ -95,7 +104,12 @@ pub fn EnergyBuilder::finish(self : EnergyBuilder) -> EnergyIndex raise {
         let a = row[i + ch]
         next.push(
           if i + c < row.length() {
-            { squares: a.squares + row[i + c + ch].squares, }
+            let b = row[i + c + ch]
+            {
+              squares: a.squares + b.squares,
+              sum: a.sum + b.sum,
+              peak: a.peak.max(b.peak),
+            }
           } else {
             a
           },
@@ -130,7 +144,11 @@ fn EnergyIndex::reduce(
   }
   let mut pos = (start / step).to_int()
   let stop = ((end + step - 1L) / step).to_int()
-  let out = Array::makei(self.channels, _ => Moment::{ squares: 0.0, })
+  let out = Array::makei(self.channels, _ => Moment::{
+    squares: 0.0,
+    sum: 0.0,
+    peak: 0.0,
+  })
   while pos < stop {
     let mut span = 1
     let mut level = 0
@@ -139,7 +157,10 @@ fn EnergyIndex::reduce(
       span *= 2
     }
     for ch in 0..<self.channels {
-      out[ch].squares += self.levels[level][pos / span * self.channels + ch].squares
+      let m = self.levels[level][pos / span * self.channels + ch]
+      out[ch].squares += m.squares
+      out[ch].sum += m.sum
+      out[ch].peak = out[ch].peak.max(m.peak)
     }
     pos += span
   }
