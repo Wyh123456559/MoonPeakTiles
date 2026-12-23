@@ -8,6 +8,11 @@ import {
   "moonbitlang/core/async",
 } for "wbtest"
 
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"
+
 supported_targets = "+wasm+native"
 
 options(

@@ -86,6 +86,13 @@ async fn Leaves::consume(self : Leaves, path : String) -> Unit {
 /// Build an in-memory MPT1 index from a regular RIFF/WAVE file.
 /// For example, `let index = @disk.load_wav("piano.wav")`.
 pub async fn load_wav(path : String) -> @pt.PeakIndex {
+  load_riff(path) catch {
+    e => raise audio_error(e, path, 1)
+  }
+}
+
+///|
+async fn load_riff(path : String) -> @pt.PeakIndex {
   let src = @fs.open(path, mode=ReadOnly)
   defer src.close()
   guard src.kind() == @fs.Regular else { fail("expected a regular WAV file") }
@@ -133,7 +140,7 @@ async fn read_riff(
   }
   let format = decoder.finish()
   if format.is_float() {
-    check_float_data(src, size)
+    check_float_data(src, size, format.channels)
   }
   guard frames > 0L else { fail("empty WAV segment") }
 }
@@ -141,7 +148,11 @@ async fn read_riff(
 ///|
 /// MoonWavKit normalizes NaN and infinity to silence. Check raw binary32
 /// exponents before accepting a float segment. Integer PCM needs no rescan.
-async fn check_float_data(src : @fs.File, size : Int64) -> Unit {
+async fn check_float_data(
+  src : @fs.File,
+  size : Int64,
+  channels : Int32,
+) -> Unit {
   let mut offset = 12L
   while offset + 8L <= size {
     let chunk = src.at(offset).read_exactly(8)
@@ -150,13 +161,20 @@ async fn check_float_data(src : @fs.File, size : Int64) -> Unit {
     guard offset + len <= size else { fail("truncated float WAV chunk") }
     if chunk[:4] == b"data" {
       guard len % 4L == 0L else { fail("incomplete float32 sample") }
+      let start = offset
       let end = offset + len
       let view = src.at(offset)
       while offset < end {
         let buf = view.read_exactly((end - offset).min(65536L).to_int())
         for i = 0; i < buf.length(); i = i + 4 {
           guard (word(buf, i) & 0x7f800000) != 0x7f800000 else {
-            fail("non-finite float WAV sample at byte \{offset+i.to_int64()}")
+            let pos = offset + i.to_int64()
+            let sample = (pos - start) / 4L
+            raise InvalidSample(
+              sample / channels.to_int64(),
+              (sample % channels.to_int64()).to_int() + 1,
+              pos,
+            )
           }
         }
         offset += buf.length().to_int64()
@@ -191,7 +209,7 @@ pub async fn build_wav(paths : Array[String], dest : String) -> Int64 {
   }
   for i, path in paths {
     leaves.consume(path) catch {
-      e => fail("segment \{i+1} (\{path}): \{e}")
+      e => raise audio_error(e, path, i + 1)
     }
   }
   leaves.flush()

@@ -166,7 +166,11 @@ async fn run(args : Array[String]) -> Unit {
 async fn main {
   run(@env.args()[1:].to_owned()) catch {
     e => {
-      @stdio.stderr.text.write("peaks: \{e}\n")
+      let message = match e {
+        @disk.AudioError::_ as audio => audio.message()
+        _ => e.to_string()
+      }
+      @stdio.stderr.text.write("peaks: \{message}\n")
       @env.exit(1)
     }
   }

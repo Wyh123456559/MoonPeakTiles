@@ -167,6 +167,18 @@ async fn Leaves::consume_rf64(
     let n = remaining.min((65536 / f.stride).to_int64()).to_int()
     let data = source.read_exactly(n * f.stride)
     let pcm = Array::makei(n * f.channels, i => decode(data, i * f.width, f))
+    if f.float {
+      for i, value in pcm {
+        guard value.is_finite() else {
+          let base = count - remaining
+          raise InvalidSample(
+            base + (i / f.channels).to_int64(),
+            i % f.channels + 1,
+            start + base * stride + i.to_int64() * 4L,
+          )
+        }
+      }
+    }
     self.append(@wav.FloatBuffer::new(f.channels, f.rate, pcm))
     remaining -= n.to_int64()
   }

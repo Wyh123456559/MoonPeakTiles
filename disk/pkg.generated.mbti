@@ -17,6 +17,11 @@ pub async fn pack(@peaktiles.PeakIndex, String) -> Unit
 pub async fn recover(String, String) -> Int64
 
 // Errors
+pub(all) suberror AudioError {
+  NonFinite(path~ : String, segment~ : Int32, frame~ : Int64, channel~ : Int32, offset~ : Int64)
+  InvalidInput(path~ : String, segment~ : Int32, offset~ : Int64?, reason~ : String)
+}
+pub fn AudioError::message(Self) -> String
 
 // Types and methods
 pub struct Reader {

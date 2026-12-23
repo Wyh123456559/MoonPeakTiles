@@ -92,6 +92,15 @@ For a two-hour stress run, pass the 16-second sample 450 times to one
 then query `317518272 eof 2`. This exercises repeated input, not a single
 multi-gigabyte WAV. MPT2 supports JSON windows. Use preview for MPT2 SVG.
 
+### Input diagnostics
+
+Catch `@disk.NonFinite(path~, segment~, frame~, channel~, offset~)` for bad
+float samples. Segments and channels start at 1. Frame and byte positions
+start at 0 within that file. Other segment failures use
+`@disk.InvalidInput(path~, segment~, offset~, reason~)` with an optional byte
+position. Use `AudioError::message` for display. The CLI writes diagnostics
+to stderr and exits with status 1.
+
 ## RF64 input
 
 The MPT2 `stream` command and `disk.build_wav` detect RF64 by signature.

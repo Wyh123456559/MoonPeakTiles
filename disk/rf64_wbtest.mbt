@@ -58,6 +58,16 @@ async test "RF64 table order, odd padding, mixed segments and RIFF equality" {
     wrap_rf64(fixture(1, 8000, float=true, value=0x3f000000), 1),
   )
   assert_eq(build_wav([rf], dir + "/bad"), 1L)
+  @fs.write_binary(
+    rf,
+    wrap_rf64(fixture(1, 44100, float=true, value=0x7fc00000), 1),
+  )
+  let result = Ok(build_wav([riff, rf], dir + "/invalid")) catch { e => Err(e) }
+  guard result
+    is Err(NonFinite(segment=2, frame=0L, channel=1, offset=126L, ..)) else {
+    fail("expected position in the second segment")
+  }
+  assert_false(@fs.exists(dir + "/invalid"))
 }
 
 ///|
