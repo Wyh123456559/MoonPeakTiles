@@ -191,14 +191,14 @@ async fn check_float_data(
 /// Retains a bounded decoder queue and page buffers independent of duration.
 pub async fn build_wav(paths : Array[String], dest : String) -> Int64 {
   guard !paths.is_empty() else { fail("supply at least one WAV segment") }
-  let file = @fs.open(dest, mode=ReadWrite, create_mode=CreateNew)
-  let mut done = false
-  defer {
-    file.close()
-    if !done {
-      @fs.remove(dest, allow_missing=true)
-    }
-  }
+  let sources = paths.copy()
+  let mut frames = 0L
+  publish(dest, file => frames = stream_into(sources, file), verify_paged)
+  frames
+}
+
+///|
+async fn stream_into(paths : Array[String], file : @fs.File) -> Int64 {
   let leaves : Leaves = {
     file,
     rate: 0,
@@ -215,6 +215,5 @@ pub async fn build_wav(paths : Array[String], dest : String) -> Int64 {
   leaves.flush()
   let meta = layout(leaves.rate, leaves.channels, leaves.frames)
   parents(file, meta)
-  done = true
   leaves.frames
 }

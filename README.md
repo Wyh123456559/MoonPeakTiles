@@ -77,8 +77,15 @@ input per decoder feed and writes complete leaf pages. It folds the stored
 pages into parent levels with bounded buffers and writes the header last.
 Budget about half a byte per frame per channel plus checksums on disk.
 Keep source and destination paths stable and wait for success before reading.
-An ordinary failure closes and removes the new file. An interrupted process
-may leave an incomplete destination. Existing files are never overwritten.
+Index writers use a new sibling file with the suffix `.partial`. After syncing
+and closing it, they reopen the result and check the MPT1 round trip or
+audit the MPT2 hierarchy before a non-replacing rename. This adds read I/O.
+The MPT1 library entry point is `@disk.save(index, dest)`.
+Handled errors clean up owned temporary files. A process crash can leave
+a partial file or a completed `.sources` record without an index. The two files
+are published separately, with the index last. Use a fresh path for retry
+or inspect leftover files after stopping all writers. Never reuse an
+unverified pair.
 
 Use nonempty regular RIFF/WAVE or RF64 files with identical sample rate and channel
 count in matching channel order. No silence, resampling or padding is added

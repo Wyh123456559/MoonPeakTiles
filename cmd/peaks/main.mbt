@@ -139,7 +139,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     ["build", src, dest] => {
       let idx = @disk.load_wav(src)
-      @fs.write_binary(dest, idx.encode(), create_mode=CreateNew)
+      @disk.save(idx, dest)
       println("\{idx.frames} frames, \{idx.rate} Hz, \{idx.channels} channels")
     }
     [format, src, left, right, w, dest] if format == "json" || format == "svg" => {

@@ -31,27 +31,27 @@ pub async fn build_tracked(paths : Array[String], dest : String) -> Int64 {
   let sources = paths.copy()
   guard !sources.is_empty() else { fail("supply at least one WAV segment") }
   let before = digest(sources)
-  let frames = build_wav(sources, dest)
-  let mut complete = false
-  defer (if !complete { @fs.remove(dest, allow_missing=true) })
-  guard digest(sources) == before else {
-    fail("sources changed during build, retry on stable files")
-  }
-  let record = Buffer()
-  record.write_bytesview(b"MPS1")
-  record.write_bytesview(before)
-  record.write_bytesview(digest([dest]))
   let side = dest + ".sources"
-  let file = @fs.open(side, mode=ReadWrite, create_mode=CreateNew)
-  defer {
-    file.close()
-    if !complete {
-      @fs.remove(side, allow_missing=true)
+  let mut recorded = false
+  errdefer (if recorded { @fs.remove(side, allow_missing=true) })
+  let mut frames = 0L
+  publish(dest, file => frames = stream_into(sources, file), path => {
+    verify_paged(path)
+    guard digest(sources) == before else {
+      fail("sources changed during build, retry on stable files")
     }
-  }
-  file.write(record.to_bytes())
-  file.sync()
-  complete = true
+    let record = Buffer()
+    record.write_bytesview(b"MPS1")
+    record.write_bytesview(before)
+    record.write_bytesview(digest([path]))
+    let bytes = record.to_bytes()
+    publish(side, file => file.write(bytes), candidate => {
+      guard @fs.read_binary(candidate) == bytes else {
+        fail("source record readback mismatch")
+      }
+    })
+    recorded = true
+  })
   frames
 }
 

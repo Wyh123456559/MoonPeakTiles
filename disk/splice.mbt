@@ -25,43 +25,45 @@ pub async fn Reader::splice(
     }
   }
   let meta = layout(self.rate, self.channels, total)
-  let file = @fs.open(dest, mode=ReadWrite, create_mode=CreateNew)
-  let mut done = false
-  defer {
-    file.close()
-    if !done {
-      @fs.remove(dest, allow_missing=true)
-    }
-  }
-  let output : Leaves = {
-    file,
-    rate: self.rate,
-    channels: self.channels,
-    frames: 0L,
-    offset: 24L,
-    row: [],
-  }
-  for s in cuts {
-    let mut bin = s.start / 64L
-    let stop = (s.end + 63L) / 64L
-    while bin < stop {
-      let page = bin / 256L
-      let row = read_page(self.file, self.meta.levels[0], page, self.channels)
-      let end = stop.min((page + 1L) * 256L)
-      while bin < end {
-        let base = (bin % 256L).to_int() * self.channels
-        for ch in 0..<self.channels {
-          output.row.push(row[base + ch])
-        }
-        if output.row.length() == 256 * self.channels {
-          output.flush()
-        }
-        bin += 1L
+  publish(
+    dest,
+    file => {
+      let output : Leaves = {
+        file,
+        rate: self.rate,
+        channels: self.channels,
+        frames: 0L,
+        offset: 24L,
+        row: [],
       }
-    }
-  }
-  output.flush()
-  parents(file, meta)
-  done = true
+      for s in cuts {
+        let mut bin = s.start / 64L
+        let stop = (s.end + 63L) / 64L
+        while bin < stop {
+          let page = bin / 256L
+          let row = read_page(
+            self.file,
+            self.meta.levels[0],
+            page,
+            self.channels,
+          )
+          let end = stop.min((page + 1L) * 256L)
+          while bin < end {
+            let base = (bin % 256L).to_int() * self.channels
+            for ch in 0..<self.channels {
+              output.row.push(row[base + ch])
+            }
+            if output.row.length() == 256 * self.channels {
+              output.flush()
+            }
+            bin += 1L
+          }
+        }
+      }
+      output.flush()
+      parents(file, meta)
+    },
+    verify_paged,
+  )
   total
 }

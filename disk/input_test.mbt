@@ -24,4 +24,15 @@ async test "public errors locate a bad sample in the second stereo frame" {
     fail("expected sample coordinates")
   }
   assert_eq(p, path)
+  let corrected = data.to_bytes().to_array()
+  for i in 56..<60 {
+    corrected[i] = b'\x00'
+  }
+  @fs.write_binary(path, Bytes::from_array(corrected[:]))
+  let index = @disk.load_wav(path)
+  let output = dir + "/audio.mpt"
+  @disk.save(index, output)
+  assert_eq(@fs.read_binary(output), index.encode())
+  assert_true((Some(@disk.save(index, output)) catch { _ => None }) is None)
+  assert_eq(@fs.read_binary(output), index.encode())
 }
