@@ -1,4 +1,32 @@
 ///|
+async test "RIFF inputs agree on finite samples, invalid floats and truncation" {
+  let dir = @fs.tmpdir(prefix="finite")
+  defer @fs.remove(dir, recursive=true)
+  let src = dir + "/input.wav"
+  let dest = dir + "/index"
+  let valid = fixture(16385, 8000, float=true)
+  for word in [0x7fc00000, 0x7f800000, 0xff800000] {
+    let b = valid.to_array()
+    for i in 0..<4 {
+      b[b.length() - 4 + i] = (word >> (8 * i)).to_byte()
+    }
+    @fs.write_binary(src, Bytes::from_array(b[:]))
+    assert_true((Some(load_wav(src)) catch { _ => None }) is None)
+    assert_true((Some(build_wav([src], dest)) catch { _ => None }) is None)
+    assert_false(@fs.exists(dest))
+  }
+  @fs.write_binary(src, valid[:valid.length() - 1])
+  assert_true((Some(load_wav(src)) catch { _ => None }) is None)
+  assert_true((Some(build_wav([src], dest)) catch { _ => None }) is None)
+  @fs.write_binary(src, valid)
+  let index = load_wav(src)
+  assert_eq(index.query(0, index.frames, 1)[0].peaks[0].high, 0.0)
+  pack(index, dir + "/expected")
+  assert_eq(build_wav([src], dest), 16385L)
+  assert_eq(@fs.read_binary(dest), @fs.read_binary(dir + "/expected"))
+}
+
+///|
 fn fixture(
   n : Int32,
   rate : Int32,

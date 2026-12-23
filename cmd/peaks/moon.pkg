@@ -1,7 +1,6 @@
 import {
   "Wyh123456559/peaktiles/disk",
   "Wyh123456559/peaktiles" @pt,
-  "Ridge-Lab/moonwavkit" @wav,
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",

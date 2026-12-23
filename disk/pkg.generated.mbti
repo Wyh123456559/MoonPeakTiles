@@ -10,6 +10,8 @@ import {
 // Values
 pub async fn build_wav(Array[String], String) -> Int64
 
+pub async fn load_wav(String) -> @peaktiles.PeakIndex
+
 pub async fn pack(@peaktiles.PeakIndex, String) -> Unit
 
 pub async fn recover(String, String) -> Int64

@@ -1,38 +1,4 @@
 ///|
-async fn index(path : String) -> @pt.PeakIndex {
-  let file = @fs.open(path, mode=ReadOnly)
-  defer file.close()
-  let decoder = @wav.WavStreamDecoder::new(clamp=false)
-  let mut state : @pt.PeakBuilder? = None
-  let mut problem : String? = None
-  while file.read() is Some(block) {
-    decoder.feed(block, fn(pcm) {
-      if problem is None {
-        try {
-          let builder = match state {
-            Some(b) => b
-            None => {
-              let b = @pt.PeakBuilder::new(pcm.sample_rate, pcm.channels)
-              state = Some(b)
-              b
-            }
-          }
-          builder.push(pcm.samples[:])
-        } catch {
-          e => problem = Some(e.to_string())
-        }
-      }
-    })
-    if problem is Some(message) {
-      fail(message)
-    }
-  }
-  ignore(decoder.finish())
-  guard state is Some(b) else { fail("WAV contains no frames") }
-  b.finish()
-}
-
-///|
 fn svg(cols : Array[@pt.Column]) -> String raise {
   let h = cols[0].peaks.length() * 120
   let out = StringBuilder()
@@ -164,7 +130,7 @@ async fn run(args : Array[String]) -> Unit {
       )
     }
     ["build", src, dest] => {
-      let idx = index(src)
+      let idx = @disk.load_wav(src)
       @fs.write_binary(dest, idx.encode(), create_mode=CreateNew)
       println("\{idx.frames} frames, \{idx.rate} Hz, \{idx.channels} channels")
     }

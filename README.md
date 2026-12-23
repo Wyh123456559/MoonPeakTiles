@@ -83,7 +83,7 @@ may leave an incomplete destination. Existing files are never overwritten.
 Use nonempty regular RIFF/WAVE or RF64 files with identical sample rate and channel
 count in matching channel order. No silence, resampling or padding is added
 between segments. RIFF segments must fit their 32-bit size field.
-RIFF float32 inputs get an extra raw pass to reject NaN and infinity
+Both `build` (`@disk.load_wav`) and `stream` check raw RIFF float32 samples to reject NaN and infinity
 that the legacy WAV decoder maps to silence. The MPT2 layout caps total
 frames at 2^40. This is a format bound, not a measured capacity.
 

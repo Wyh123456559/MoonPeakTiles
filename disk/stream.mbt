@@ -79,21 +79,54 @@ async fn Leaves::consume(self : Leaves, path : String) -> Unit {
     self.consume_rf64(src, size)
     return
   }
+  read_riff(src, size, pcm => self.append(pcm))
+}
+
+///|
+/// Build an in-memory MPT1 index from a regular RIFF/WAVE file.
+/// For example, `let index = @disk.load_wav("piano.wav")`.
+pub async fn load_wav(path : String) -> @pt.PeakIndex {
+  let src = @fs.open(path, mode=ReadOnly)
+  defer src.close()
+  guard src.kind() == @fs.Regular else { fail("expected a regular WAV file") }
+  let mut state : @pt.PeakBuilder? = None
+  read_riff(src, src.size(), pcm => {
+    let builder = match state {
+      Some(existing) => existing
+      None => {
+        let b = @pt.PeakBuilder::new(pcm.sample_rate, pcm.channels)
+        state = Some(b)
+        b
+      }
+    }
+    builder.push(pcm.samples[:])
+  })
+  guard state is Some(builder) else { fail("empty WAV segment") }
+  builder.finish()
+}
+
+///|
+async fn read_riff(
+  src : @fs.File,
+  size : Int64,
+  accept : async (@wav.FloatBuffer) -> Unit,
+) -> Unit {
   guard size >= 12L && size <= 4294967303L else {
     fail("expected a single RIFF/WAVE file, split larger sources first")
   }
   let decoder = @wav.WavStreamDecoder::new(clamp=false)
-  let before = self.frames
+  let mut frames = 0L
   let mut pos = 0L
   let queue = []
   while pos < size {
     let block = src.read_exactly((size - pos).min(65536L).to_int())
-    if pos == 0L && word(block, 4).reinterpret_as_uint().to_int64() + 8L != size {
+    if pos == 0L && (block[:4] != b"RIFF" || extent(block, 4) + 8L != size) {
       fail("RIFF size differs from file length")
     }
     decoder.feed(block, pcm => queue.push(pcm))
     for pcm in queue {
-      self.append(pcm)
+      accept(pcm)
+      frames += pcm.frame_count().to_int64()
     }
     queue.clear()
     pos += block.length().to_int64()
@@ -102,7 +135,7 @@ async fn Leaves::consume(self : Leaves, path : String) -> Unit {
   if format.is_float() {
     check_float_data(src, size)
   }
-  guard before < self.frames else { fail("empty WAV segment") }
+  guard frames > 0L else { fail("empty WAV segment") }
 }
 
 ///|
