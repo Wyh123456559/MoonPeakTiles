@@ -81,6 +81,17 @@ mean (DC offset), absolute sample peak, linear RMS, peak/RMS crest factor,
 and dBFS relative to amplitude 1. Silence has null dBFS and crest factor.
 Floating-point levels above full scale retain positive dBFS.
 
+### Suspected clipping
+
+Run `moon run cmd/peaks --target wasm -- clips examples/piano.wav 0.999 3 clips.json`.
+The sample returns an empty list at this threshold. `@disk.clips(path, threshold, minimum)`
+reports consecutive frames at or above the absolute linear threshold per
+channel. Choose a level appropriate for the source encoding. These events
+are candidates for inspection. They cannot establish the cause of saturation.
+Channel numbers start at 1 and frame ranges are zero-based and half-open.
+Events are returned in completion order, with a default limit of 65536.
+Use `ClipDetector` to feed live PCM and snapshot runs including the open tail.
+
 ## Long recordings
 
 Use `stream` to build MPT2 directly. Supply one WAV or an ordered sequence

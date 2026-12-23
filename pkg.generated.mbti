@@ -22,6 +22,21 @@ pub struct ChannelStats {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Clip {
+  channel : Int32
+  start : Int64
+  end : Int64
+  peak : Double
+}
+
+pub struct ClipDetector {
+  // private fields
+}
+pub fn ClipDetector::finish(Self) -> Array[Clip] raise
+pub fn ClipDetector::new(Int32, Double, Int64, limit? : Int32) -> Self raise
+pub fn ClipDetector::push(Self, ArrayView[Double]) -> Unit raise
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Column {
   start : Int32
   end : Int32

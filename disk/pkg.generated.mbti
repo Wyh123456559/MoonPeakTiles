@@ -14,6 +14,8 @@ pub async fn build_wav(Array[String], String) -> Int64
 
 pub async fn check_sources(Array[String], String) -> Unit
 
+pub async fn clips(String, Double, Int64, limit? : Int32) -> Array[@peaktiles.Clip]
+
 pub async fn energy(String, block? : Int32) -> @peaktiles.EnergyIndex
 
 pub async fn load_wav(String) -> @peaktiles.PeakIndex
