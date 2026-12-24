@@ -296,6 +296,15 @@ and resident pages. Per-query shortcuts are excluded. Audit and verification
 always reread the file. Reopen after any change. Ordinary `Reader::open`
 retains no pages between calls.
 
+### Batch interval summaries
+
+`moon run cmd/peaks --target wasm -- batch session.mpt2 regions.json 64 128 0 eof 64 128`
+returns three aggregate windows in request order. `reader.batch(spans[:])`
+accepts up to 4096 aligned ranges, including overlaps and duplicates.
+Each window corresponds to width 1. Validation precedes I/O. The planner
+groups pyramid nodes by level and page so each required page is read at
+most once per batch. The library also accepts an empty list.
+
 ## Millisecond viewports
 
 For the interval from 1.25 to 3 seconds run
