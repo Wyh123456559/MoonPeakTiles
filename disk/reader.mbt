@@ -5,6 +5,11 @@ pub struct Reader {
   frames : Int64
   priv meta : Layout
   priv file : @fs.File
+  priv capacity : Int32
+  priv pages : Array[(Int64, Array[@pt.Peak])]
+  priv mut hits : Int64
+  priv mut reads : Int64
+  priv mut closed : Bool
 }
 
 ///|
@@ -21,7 +26,20 @@ pub async fn Reader::open(path : String) -> Reader {
 }
 
 ///|
-async fn open_index(path : String, recover : Bool) -> Reader {
+/// Open a stable index with bounded cross-query reuse, e.g. Reader::cached(path, 32).
+pub async fn Reader::cached(path : String, capacity : Int32) -> Reader {
+  guard capacity > 0 && capacity <= 256 else {
+    fail("expected 1..256 cache pages")
+  }
+  open_index(path, false, capacity~)
+}
+
+///|
+async fn open_index(
+  path : String,
+  recover : Bool,
+  capacity~ : Int32 = 0,
+) -> Reader {
   let file = @fs.open(path, mode=ReadOnly)
   let mut ready = false
   defer (if !ready { file.close() })
@@ -42,12 +60,60 @@ async fn open_index(path : String, recover : Bool) -> Reader {
     fail("MPT2 length mismatch, expected \{meta.size} bytes")
   }
   ready = true
-  { file, meta, rate: meta.rate, channels: meta.channels, frames: meta.frames, }
+  {
+    file,
+    meta,
+    rate: meta.rate,
+    channels: meta.channels,
+    frames: meta.frames,
+    capacity,
+    pages: [],
+    hits: 0L,
+    reads: 0L,
+    closed: false,
+  }
 }
 
 ///|
 pub fn Reader::close(self : Reader) -> Unit {
-  self.file.close()
+  if !self.closed {
+    self.closed = true
+    self.pages.clear()
+    self.file.close()
+  }
+}
+
+///|
+/// Cross-query hits, successful query page reads, resident page count.
+pub fn Reader::cache_stats(self : Reader) -> (Int64, Int64, Int32) {
+  (self.hits, self.reads, self.pages.length())
+}
+
+///|
+async fn Reader::fetch(
+  self : Reader,
+  depth : Int32,
+  page : Int64,
+) -> Array[@pt.Peak] {
+  guard !self.closed else { fail("reader is closed") }
+  let level = self.meta.levels[depth]
+  let (key, _) = location(level, page, self.channels)
+  for i, entry in self.pages {
+    if entry.0 == key {
+      self.hits += 1L
+      self.pages.push(self.pages.remove(i))
+      return entry.1
+    }
+  }
+  let data = read_page(self.file, level, page, self.channels)
+  self.reads += 1L
+  if self.capacity > 0 && !self.closed {
+    if self.pages.length() == self.capacity {
+      ignore(self.pages.remove(0))
+    }
+    self.pages.push((key, data))
+  }
+  data
 }
 
 ///|
@@ -120,12 +186,7 @@ pub async fn Reader::query(
       let data = match cache[depth] {
         Some((id, data)) if id == page => data
         _ => {
-          let row = read_page(
-            self.file,
-            self.meta.levels[depth],
-            page,
-            self.channels,
-          )
+          let row = self.fetch(depth, page)
           cache[depth] = Some((page, row))
           row
         }

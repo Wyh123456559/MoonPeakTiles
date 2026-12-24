@@ -43,6 +43,8 @@ pub struct Reader {
   // private fields
 }
 pub async fn Reader::audit(Self) -> Unit
+pub fn Reader::cache_stats(Self) -> (Int64, Int64, Int32)
+pub async fn Reader::cached(String, Int32) -> Self
 pub fn Reader::close(Self) -> Unit
 pub async fn Reader::open(String) -> Self
 pub async fn Reader::preview(Self, Int64, Int64, Int32) -> String

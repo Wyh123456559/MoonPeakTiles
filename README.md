@@ -262,6 +262,15 @@ ordering with no padding and a trailing checksum. Checksums use Adler-32
 on the Int64 file offset followed by the header or page payload. All numbers
 are little endian. A failed conversion removes its newly created output.
 
+### Repeated timeline queries
+
+Use `let r = @disk.Reader::cached(path, 32)` on an immutable MPT2 and
+`defer r.close()`. Each reader retains up to 1–256 recently used pages.
+`r.cache_stats()` returns shared cache hits, successful query page reads
+and resident pages. Per-query shortcuts are excluded. Audit and verification
+always reread the file. Reopen after any change. Ordinary `Reader::open`
+retains no pages between calls.
+
 ## Millisecond viewports
 
 For the interval from 1.25 to 3 seconds run
