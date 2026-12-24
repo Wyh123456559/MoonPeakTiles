@@ -143,6 +143,33 @@ async fn run(args : Array[String]) -> Unit {
       )
       println("\{n} frames after checkpoint")
     }
+    ["bbc", src, bits, dest] => {
+      let w = @pt.Waveform::from_index(
+        @disk.load_wav(src),
+        @string.parse_int(bits),
+      )
+      if dest.has_suffix(".dat") {
+        @fs.write_binary(dest, w.binary(), create_mode=CreateNew)
+      } else if dest.has_suffix(".json") {
+        @fs.write_text(dest, w.json(), create_mode=CreateNew)
+      } else {
+        fail("choose .json or .dat")
+      }
+    }
+    ["convert", src, dest] => {
+      guard @fs.file_size(src) <= 40000000L else {
+        fail("waveform file exceeds 40 MB")
+      }
+      if src.has_suffix(".dat") && dest.has_suffix(".json") {
+        let w = @pt.Waveform::parse_binary(@fs.read_binary(src))
+        @fs.write_text(dest, w.json(), create_mode=CreateNew)
+      } else if src.has_suffix(".json") && dest.has_suffix(".dat") {
+        let w = @pt.Waveform::parse_json(@fs.read_text(src))
+        @fs.write_binary(dest, w.binary(), create_mode=CreateNew)
+      } else {
+        fail("convert .dat to .json or .json to .dat")
+      }
+    }
     ["batch", src, dest, .. bounds] => {
       guard bounds.length() > 0 &&
         bounds.length() <= 8192 &&

@@ -120,6 +120,21 @@ pub fn PeakIndex::encode(Self) -> Bytes
 pub fn PeakIndex::open(Bytes) -> Self raise
 pub fn PeakIndex::query(Self, Int32, Int32, Int32) -> Array[Column] raise
 
+pub struct Waveform {
+  rate : Int32
+  channels : Int32
+  step : Int32
+  bits : Int32
+  length : Int32
+  // private fields
+}
+pub fn Waveform::binary(Self) -> Bytes
+pub fn Waveform::from_index(PeakIndex, Int32) -> Self raise
+pub fn Waveform::json(Self) -> String
+pub fn Waveform::parse_binary(Bytes) -> Self raise
+pub fn Waveform::parse_json(String) -> Self raise
+pub fn Waveform::pixel(Self, Int32, Int32) -> Peak raise
+
 // Type aliases
 
 // Traits

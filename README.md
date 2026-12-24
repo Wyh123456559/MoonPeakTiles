@@ -59,6 +59,24 @@ end of the recording. Width is 1 through the smaller of 65536 and the number
 of available bins. Column boundaries use floor(i × bins / width). Use the
 returned offsets when annotating. SVG requires normalized audio in [-1,1].
 
+## BBC waveform interchange
+
+```sh
+moon run cmd/peaks --target wasm -- bbc examples/piano.wav 16 piano.dat
+moon run cmd/peaks --target wasm -- convert piano.dat piano.json
+moon run cmd/peaks --target wasm -- convert piano.json copy.dat
+```
+
+Implements [BBC audiowaveform v2](https://github.com/bbc/audiowaveform/blob/master/doc/DataFormat.md)
+from the format description. No upstream code or samples are bundled.
+Use `Waveform::parse_binary` or `parse_json`, then `pixel`, `binary` or `json`.
+Supports signed 8/16-bit pairs, 1–8 channels, positive signed 32-bit
+dimensions and up to two million channel pixels. CLI conversion caps input
+at 40 MB. Unknown fields and duplicate keys are rejected.
+RIFF export uses MPT1 limits and 64 frames per pixel. Quantization rounds
+to nearest (ties away from zero), saturating positive full scale. Peaks
+outside ±1 are rejected. The format omits the exact final frame count.
+
 ## Energy from PCM
 
 Use `let e = @disk.energy(path, block=1024)` for one WAV or RF64 file.
