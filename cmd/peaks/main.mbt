@@ -134,6 +134,15 @@ async fn run(args : Array[String]) -> Unit {
         create_mode=CreateNew,
       )
     }
+    ["resume", checkpoint, count, dest, .. paths] => {
+      let n = @disk.resume_wav(
+        paths.to_owned(),
+        @string.parse_int(count),
+        checkpoint,
+        dest,
+      )
+      println("\{n} frames after checkpoint")
+    }
     ["append", base, dest, .. paths] => {
       let n = @disk.append_wav(base, paths.to_owned(), dest)
       println("\{n} frames after append")

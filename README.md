@@ -165,6 +165,21 @@ across the join and affected parent pages are rebuilt. Only new audio is
 decoded. Copying and auditing still cost I/O proportional to index size.
 The new index has no source record. Keep the original and use a fresh path.
 
+### Restart a segmented session
+
+```sh
+moon run cmd/peaks --target wasm -- resume first.mpt2 1 rebuilt.mpt2 examples/piano.wav examples/piano.wav
+```
+
+`@disk.resume_wav(paths, completed, checkpoint, dest)` saves one checkpoint
+after the selected number of whole files and before the last file.
+On retry, supply the full list in order. The command rehashes the completed
+sources and index against the saved record before skipping their decoding.
+It restarts the remaining group from its beginning. An interrupted first
+group or an orphaned temporary file requires a fresh path. Keep sources
+stable during each call. The checkpoint and record remain for future use.
+There is no restart within a single file.
+
 ## Check a cached recording
 
 ```sh

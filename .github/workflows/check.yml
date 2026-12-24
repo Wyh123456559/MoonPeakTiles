@@ -46,6 +46,9 @@ jobs:
       - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
+      - run: moon run cmd/peaks --target native --deny-warn -- resume first.mpt2 1 resumed.mpt2 examples/piano.wav examples/piano.wav
+      - run: moon run cmd/peaks --target wasm --deny-warn -- resume first.mpt2 1 reused.mpt2 examples/piano.wav examples/piano.wav
+      - run: git diff --no-index --exit-code -- joined.mpt2 reused.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- track tracked.mpt2 examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- check-sources tracked.mpt2 examples/piano.wav
       - run: moon run cmd/peaks --target native --deny-warn -- stats examples/piano.wav 1024 levels.json
