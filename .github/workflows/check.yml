@@ -35,6 +35,7 @@ jobs:
       - run: moon check --target wasm,wasm-gc,js,native --deny-warn
       - run: moon test --target wasm,wasm-gc,js,native --deny-warn
       - run: moon build examples/viewer --target js --deny-warn
+      - run: moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
       - run: moon run cmd/peaks --target native --deny-warn -- quality examples/piano.wav 441 quality.json
       - run: moon run cmd/peaks --target wasm --deny-warn -- bbc examples/piano.wav 16 piano.dat
       - run: moon run cmd/peaks --target native --deny-warn -- convert piano.dat piano.json

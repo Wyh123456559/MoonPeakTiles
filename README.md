@@ -423,6 +423,29 @@ The cap is 2,000,000 leaf entries across 1–8 channels (about 24 minutes at
 cue points and metadata. No audio is rewritten. Source-aware caching
 and BBC format interchange remain future work.
 
+## Measuring repeated timeline access
+
+Build with `moon build examples/bench --target native --release`. On Linux run
+`/usr/bin/time -f 'peak KiB %M' _build/native/release/build/examples/bench/bench.exe examples/piano.wav 30`.
+Use 1 instead of 30 for the shorter run. The Wasm example is
+`moon run examples/bench --target wasm -- examples/piano.wav 1`.
+
+One local Linux x86-64 WSL run (i9-14900HX, MoonBit rc2+ca74ebe6d, native
+release), repeating the same stereo input, including write and readback audit:
+
+| Duration | Index bytes | Build ms | Peak process RSS KiB | Plain / cached / batch ms |
+|---|---:|---:|---:|---:|
+| 16 s | 706268 | 33 | 3828 | 378 / 1 / 1 |
+| 480 s | 21178604 | 829 | 3348 | 416 / 2 / 2 |
+
+The query workload revisits 32 overlapping 16384-frame spans 1024 times
+in total. It checks each answer against a single-window query. Both runs
+read 7648 pages without retention, 10 with a 32-page cache and 10 in one
+batch. These count library reads, not physical disk accesses. This hot
+region fits the cache. Timings use millisecond resolution in a fixed order
+with uncontrolled OS caching. RSS covers the whole run. Individual readings
+do not predict memory scaling or random access performance.
+
 ## Verification and sources
 
 Run `moon fmt --check`, `moon info`, then `moon check` and `moon test` with
