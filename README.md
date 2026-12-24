@@ -420,8 +420,26 @@ after damage. Keep the source identity alongside the index in the host applicati
 WAV input streams in blocks. Opening loads the full index and rebuilds upper levels.
 The cap is 2,000,000 leaf entries across 1–8 channels (about 24 minutes at
 44.1 kHz stereo). The index retains extrema only. Keep the original for samples,
-cue points and metadata. No audio is rewritten. Source-aware caching
-and BBC format interchange remain future work.
+cue points and metadata. No audio is rewritten. For source verification
+use tracked MPT2. BBC interchange is separate from index storage.
+
+### Read older indexes
+
+The hashes in `checks/piano.sha256` come from the Native CLI at
+[`aa9f775`](https://github.com/Wyh123456559/MoonPeakTiles/commit/aa9f775)
+using the unchanged CC0 stereo sample. Run the following in a fresh checkout
+to compare the current writer against those bytes on Linux:
+
+```sh
+moon run cmd/peaks --target native -- build examples/piano.wav native.mpt
+moon run cmd/peaks --target native -- pack native.mpt piano.mpt2
+sha256sum --check checks/piano.sha256
+moon run cmd/peaks --target wasm -- audit piano.mpt2
+```
+
+The same test applies to the historical files: the current reader must
+accept the old MPT1, produce identical MPT2 bytes and audit the original
+MPT2. This fixture covers a stereo recording with a partial final page.
 
 ## Measuring repeated timeline access
 

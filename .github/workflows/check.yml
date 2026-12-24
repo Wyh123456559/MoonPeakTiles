@@ -51,6 +51,9 @@ jobs:
       - run: moon run cmd/peaks --target native --deny-warn -- window piano.mpt2 16320 32832 129 zoom.json
       - run: moon run cmd/peaks --target wasm --deny-warn -- stream direct.mpt2 examples/piano.wav
       - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
+      - name: Compare both formats with aa9f775
+        if: runner.os == 'Linux'
+        run: sha256sum --check checks/piano.sha256
       - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
       - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
       - run: moon run cmd/peaks --target native --deny-warn -- resume first.mpt2 1 resumed.mpt2 examples/piano.wav examples/piano.wav
