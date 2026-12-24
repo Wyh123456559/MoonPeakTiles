@@ -1,11 +1,23 @@
 ///|
 /// Build each parent page from at most two child pages.
-async fn parents(file : @fs.File, meta : Layout) -> Unit {
+async fn parents(
+  file : @fs.File,
+  meta : Layout,
+  prefix~ : Reader? = None,
+) -> Unit {
   let c = meta.channels
   for depth in 1..<meta.levels.length() {
     let child = meta.levels[depth - 1]
     let level = meta.levels[depth]
     for page = 0L; page * 256L < level.bins; page = page + 1L {
+      if prefix is Some(old) &&
+        depth < old.meta.levels.length() &&
+        (page + 1L) * 256L * (64L << depth) <= old.frames {
+        let prior = read_page(old.file, old.meta.levels[depth], page, c)
+        let (offset, _) = location(level, page, c)
+        file.at(offset).write(encode_page(prior[:], offset))
+        continue
+      }
       let row = []
       for j in 0..<2 {
         let id = page * 2L + j.to_int64()

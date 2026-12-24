@@ -134,6 +134,10 @@ async fn run(args : Array[String]) -> Unit {
         create_mode=CreateNew,
       )
     }
+    ["append", base, dest, .. paths] => {
+      let n = @disk.append_wav(base, paths.to_owned(), dest)
+      println("\{n} frames after append")
+    }
     ["track", dest, .. sources] => {
       let frames = @disk.build_tracked(sources.to_owned(), dest)
       println("\{frames} frames indexed with source record")

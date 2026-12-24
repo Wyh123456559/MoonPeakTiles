@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub async fn append_wav(String, Array[String], String) -> Int64
+
 pub async fn balance(String, Int32, Int32) -> @peaktiles.Balance
 
 pub async fn build_tracked(Array[String], String) -> Int64

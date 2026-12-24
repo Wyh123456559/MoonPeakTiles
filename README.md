@@ -155,6 +155,16 @@ For a two-hour stress run, pass the 16-second sample 450 times to one
 then query `317518272 eof 2`. This exercises repeated input, not a single
 multi-gigabyte WAV. MPT2 supports JSON windows. Use preview for MPT2 SVG.
 
+### Append new recordings
+
+`moon run cmd/peaks --target wasm -- append session.mpt2 longer.mpt2 examples/piano.wav`
+uses `@disk.append_wav(base, new_paths, dest)`. Supply only the additional
+WAV/RF64 segments. The original index represents the trusted prefix.
+Complete pages are copied with adjusted checksums, the partial bin continues
+across the join and affected parent pages are rebuilt. Only new audio is
+decoded. Copying and auditing still cost I/O proportional to index size.
+The new index has no source record. Keep the original and use a fresh path.
+
 ## Check a cached recording
 
 ```sh

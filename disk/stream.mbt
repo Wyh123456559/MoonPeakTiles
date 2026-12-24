@@ -211,6 +211,15 @@ async fn stream_into(paths : Array[String], file : @fs.File) -> Int64 {
     offset: 24L,
     row: [],
   }
+  extend_leaves(leaves, paths, None)
+}
+
+///|
+async fn extend_leaves(
+  leaves : Leaves,
+  paths : Array[String],
+  prefix : Reader?,
+) -> Int64 {
   for i, path in paths {
     scan_audio(path, 1099511627776L - leaves.frames, pcm => leaves.append(pcm)) catch {
       e => raise audio_error(e, path, i + 1)
@@ -218,6 +227,6 @@ async fn stream_into(paths : Array[String], file : @fs.File) -> Int64 {
   }
   leaves.flush()
   let meta = layout(leaves.rate, leaves.channels, leaves.frames)
-  parents(file, meta)
+  parents(leaves.file, meta, prefix~)
   leaves.frames
 }
