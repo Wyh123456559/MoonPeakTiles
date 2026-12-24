@@ -1,0 +1,7 @@
+import {
+  "Wyh123456559/peaktiles" @pt,
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+js"

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonPeakTiles · Waveform inspector</title>
+<style>
+body{font:16px/1.6 system-ui;background:#edf3f5;color:#183245;max-width:1080px;margin:5vw auto;padding:0 5%}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header,footer{justify-content:space-between}
+small{font:bold 12px monospace;letter-spacing:.14em;color:#006761}h1{margin:0;font-size:clamp(26px,4vw,42px);letter-spacing:-.045em}
+button,select,label{font:14px system-ui;padding:10px 14px;color:inherit;border:1px solid #bacbd2;border-radius:8px;background:white;cursor:pointer}
+label{background:#076560;color:white}button:hover{background:#cef5e8}nav{margin:24px 0 14px}
+#plot{background:#102635;border-radius:12px;overflow:hidden;position:relative;touch-action:none;cursor:crosshair;user-select:none}
+svg{display:block;width:100%;height:168px;border-bottom:1px solid #284351}#plot span{position:absolute;left:12px;margin-top:10px;color:white;font:12px monospace}
+#mark{position:absolute;inset-block:0;border-inline:2px solid #ffc76f;background:#ffc76f38;pointer-events:none}
+footer{font:14px monospace;margin:12px 0}#range{width:100%;accent-color:#006761}output{display:block;font-weight:600}p{color:#475f70}#error{color:#a62626}
+</style>
+<header><div><small>MOONPEAKTILES / LOCAL</small><h1>Waveform inspector</h1></div>
+<label>Open BBC JSON<input hidden type="file" id="file" accept=".json"></label></header>
+<p id="info">Choose a BBC v2 waveform. Files stay on this device.</p>
+<nav><button id="minus">− Zoom</button><button id="plus">+ Zoom</button><button id="reset">Fit all</button>
+<select id="channel" aria-label="Channel"><option>All channels</option></select>
+<button id="mode">Drag to select</button><button id="next">Next hot peak</button></nav>
+<div id="plot"></div><footer><span id="left"></span><span id="right"></span></footer>
+<input id="range" type="range" min="0" max="0" value="0" aria-label="Timeline">
+<output id="selection"></output><p id="error" role="alert"></p>
+<p>Drag to select a region. Toggle drag mode to pan or use the slider. Scroll to zoom.
+Hot peaks reach either signed integer limit. Times follow the pixel grid, including the final pixel.</p>
+<script>
+window.mount=(load,plot)=>{
+ const el=id=>document.getElementById(id),box=el('plot'),slider=el('range'),chan=el('channel')
+ let total=0,count,rate,step,a=0,size,sel=null,drag=null,pan=false,hot=[],cursor=-1
+ const time=x=>(x*step/rate).toFixed(4)+' s'
+ const pos=e=>Math.max(0,Math.min(1,(e.clientX-box.getBoundingClientRect().left)/box.clientWidth))
+ function mark(){
+   el('mark')?.remove()
+   if(!sel){el('selection').textContent='No selection';return}
+   el('selection').textContent=time(sel[0])+' – '+time(sel[1])+' / '+time(sel[1]-sel[0])
+   let x=Math.max(a,sel[0]),y=Math.min(a+size,sel[1])
+   if(x<y){let m=document.createElement('div');m.id='mark';m.style.left=100*(x-a)/size+'%';m.style.width=100*(y-x)/size+'%';box.append(m)}
+ }
+ function render(){
+   if(!total)return
+   a=Math.max(0,Math.min(total-size,Math.round(a)))
+   slider.max=total-size;slider.value=a
+   el('left').textContent=time(a);el('right').textContent=time(a+size)
+   let n=Math.min(size,1500),html=''
+   for(let c=0;c<count;c++)if(!chan.selectedIndex||chan.selectedIndex===c+1){
+     html+='<span>CH '+(c+1)+'</span><svg viewBox="0 0 '+n+' 200" preserveAspectRatio="none"><path stroke="#385568" d="M0 100H'+n+'"/><path stroke="'+(c%2?'#9abaff':'#55dfbf')+'" stroke-linecap="round" d="'+plot(a,a+size,c,n)+'"/></svg>'
+   }
+   box.innerHTML=html;mark()
+ }
+ function zoom(f,x=.5){if(!total)return;let old=size;size=Math.max(1,Math.min(total,Math.round(size*f)));a+=(old-size)*x;render()}
+ function open(text,name){
+   const j=JSON.parse(text),meta=load(text)
+   if(!meta)throw Error('Expected a valid BBC v2 JSON waveform')
+   ;[total,count,rate,step]=meta.split(',').map(Number)
+   chan.length=1;chan.selectedIndex=0
+   for(let c=1;c<=count;c++)chan.add(new Option('Channel '+c))
+   hot=[];cursor=-1
+   let bound=2**(j.bits-1)
+   for(let i=0;i<j.data.length;i+=2)if(j.data[i]===-bound||j.data[i+1]===bound-1)hot.push(i/2)
+   el('info').textContent=name+' · '+rate+' Hz · '+count+' channels · '+total+' pixels · '+step+' frames/pixel'
+   el('error').textContent='';size=total;a=0;sel=null;render()
+ }
+ el('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>40000000)throw Error('File exceeds 40 MB');open(await f.text(),f.name)}catch(err){el('error').textContent=err.message}finally{e.target.value=''}}
+ el('plus').onclick=()=>zoom(.5);el('minus').onclick=()=>zoom(2)
+ el('reset').onclick=()=>{size=total;a=0;sel=null;render()}
+ chan.onchange=()=>{cursor=-1;render()}
+ slider.oninput=()=>{a=+slider.value;render()}
+ el('mode').onclick=()=>{pan=!pan;el('mode').textContent=pan?'Drag to pan':'Drag to select';box.style.cursor=pan?'grab':'crosshair'}
+ box.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.5:2,pos(e))}
+ box.onpointerdown=e=>{if(!total)return;box.setPointerCapture(e.pointerId);drag=[pos(e),a]}
+ box.onpointermove=e=>{if(!drag)return;let x=pos(e);if(pan){a=drag[1]+(drag[0]-x)*size;render()}else{
+   let l=a+Math.min(size-1,Math.floor(Math.min(x,drag[0])*size))
+   sel=[l,Math.max(l+1,a+Math.ceil(Math.max(x,drag[0])*size))];mark()}}
+ box.onpointerup=box.onpointercancel=()=>{drag=null}
+ el('next').onclick=()=>{
+   for(let i=0;i<hot.length;i++){
+     cursor=(cursor+1)%hot.length;let id=hot[cursor],ch=id%count+1
+     if(chan.selectedIndex&&chan.selectedIndex!==ch)continue
+     let x=Math.floor(id/count);sel=[x,x+1];size=Math.min(total,128);a=x-size/2;render()
+     el('selection').textContent+=' · CH '+ch;return
+   }
+   el('error').textContent='No full-scale pixels on the selected channels'
+ }
+ if(window.demo)open(JSON.stringify(window.demo),'Piano')
+}
+</script>
+<script src="../../_build/js/debug/build/examples/viewer/viewer.js"></script>
+</html>

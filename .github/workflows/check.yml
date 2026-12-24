@@ -34,6 +34,12 @@ jobs:
       - run: git diff --exit-code
       - run: moon check --target wasm,wasm-gc,js,native --deny-warn
       - run: moon test --target wasm,wasm-gc,js,native --deny-warn
+      - run: moon build examples/viewer --target js --deny-warn
+      - run: moon run cmd/peaks --target native --deny-warn -- quality examples/piano.wav 441 quality.json
+      - run: moon run cmd/peaks --target wasm --deny-warn -- bbc examples/piano.wav 16 piano.dat
+      - run: moon run cmd/peaks --target native --deny-warn -- convert piano.dat piano.json
+      - run: moon run cmd/peaks --target wasm --deny-warn -- convert piano.json copy.dat
+      - run: git diff --no-index --exit-code -- piano.dat copy.dat
       - run: moon run cmd/peaks --target native --deny-warn -- build examples/piano.wav native.mpt
       - run: moon run cmd/peaks --target wasm --deny-warn -- build examples/piano.wav portable.mpt
       - run: git diff --no-index --exit-code -- native.mpt portable.mpt

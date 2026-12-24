@@ -77,6 +77,18 @@ RIFF export uses MPT1 limits and 64 frames per pixel. Quantization rounds
 to nearest (ties away from zero), saturating positive full scale. Peaks
 outside ±1 are rejected. The format omits the exact final frame count.
 
+## Inspect a local waveform
+
+After the conversion above, run `moon build examples/viewer --target js`
+and open [the inspector](examples/viewer/index.html) from the checkout.
+Choose `piano.json`. The two channels appear in separate lanes. Zoom with
+the wheel, drag to select, switch to pan mode or isolate a channel.
+Next hot peak selects a full-scale pixel on a visible channel. This is
+a quantized peak marker, independent of the sustained clipping detector.
+MoonBit validates and aggregates pixels for the current viewport. Browser
+JavaScript handles local files, controls and SVG display. No server or
+audio playback is required. Input is limited to 40 MB.
+
 ## Energy from PCM
 
 Use `let e = @disk.energy(path, block=1024)` for one WAV or RF64 file.

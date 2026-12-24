@@ -282,7 +282,7 @@ async fn run(args : Array[String]) -> Unit {
     }
     _ =>
       fail(
-        "usage: peaks batch INDEX NEW.json START END ... | append BASE NEW.mpt2 INPUT.wav... | resume CHECKPOINT COUNT NEW.mpt2 INPUT.wav... | balance INPUT.wav FIRST SECOND NEW.json | pauses INPUT.wav BLOCK MIN_FRAMES GAP NEW.json | clips INPUT.wav AMPLITUDE MIN_FRAMES NEW.json | stats INPUT.wav BLOCK NEW.json | track NEW.mpt2 INPUT.wav... | check-sources INDEX INPUT.wav... | audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
+        "usage: peaks bbc INPUT.wav BITS NEW.dat|NEW.json | convert INPUT OUTPUT | quality INPUT.wav BLOCK NEW.json | batch INDEX NEW.json START END ... | append BASE NEW.mpt2 INPUT.wav... | resume CHECKPOINT COUNT NEW.mpt2 INPUT.wav... | balance INPUT.wav FIRST SECOND NEW.json | pauses INPUT.wav BLOCK MIN_FRAMES GAP NEW.json | clips INPUT.wav AMPLITUDE MIN_FRAMES NEW.json | stats INPUT.wav BLOCK NEW.json | track NEW.mpt2 INPUT.wav... | check-sources INDEX INPUT.wav... | audit INDEX | preview INDEX START END|eof WIDTH NEW.svg | recover INDEX NEW.mpt2 | splice INDEX NEW.mpt2 START END ... | quiet INDEX AMPLITUDE MIN_FRAMES NEW.json | time INDEX START_MS END_MS WIDTH NEW.json | stream NEW.mpt2 INPUT.wav... | build INPUT.wav NEW.mpt | json|svg INPUT.mpt START END|eof WIDTH NEW_OUTPUT | pack INPUT.mpt NEW.mpt2 | verify INPUT.mpt2 | window INPUT.mpt2 START END|eof WIDTH NEW.json",
       )
   }
 }
