@@ -1,0 +1,108 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  guard @env.args()[1:] is [archive, target] &&
+    (target == "native" || target == "wasm") else {
+    fail("supply a local package zip and wasm or native")
+  }
+  let root = @fs.tmpdir(prefix="consumer")
+  defer @fs.remove(root, recursive=true)
+  let lib = root + "/library"
+  let app = root + "/app"
+  @fs.mkdir(app)
+  @fs.mkdir(lib)
+  // Caller supplies a zip from moon package. Use the platform archive tool.
+  let unpack = if archive.has_suffix(".zip") {
+    archive
+  } else {
+    fail("expected a package zip")
+  }
+  if @env.get_env_var("OS") == Some("Windows_NT") {
+    ignore(@process.run("tar", ["-xf", unpack, "-C", lib]))
+  } else {
+    ignore(@process.run("unzip", ["-q", unpack, "-d", lib]))
+  }
+  for
+    path in [
+      "LICENSE", "examples/piano.wav", "examples/viewer/index.html", "moon.mod",
+    ] {
+    guard @fs.exists(lib + "/" + path) else {
+      fail("missing package file \{path}")
+    }
+  }
+  @fs.write_text(
+    app + "/moon.mod",
+    (
+      #|name = "local/consumer"
+      #|version = "0.1.0"
+      #|import {
+      #|  "Wyh123456559/peaktiles@0.1.0",
+      #|}
+      #|supported_targets = "+wasm+native"
+    ),
+  )
+  @fs.write_text(
+    app + "/moon.pkg",
+    (
+      #|import {
+      #|  "Wyh123456559/peaktiles" @pt,
+      #|  "Wyh123456559/peaktiles/disk",
+      #|  "moonbitlang/core/env",
+      #|}
+      #|pkgtype(kind: "executable")
+      #|supported_targets = "+wasm+native"
+    ),
+  )
+  @fs.write_text(
+    app + "/main.mbt",
+    (
+      #|async fn main {
+      #|  guard @env.args()[1:] is [src,dest] else { fail("expected source and output") }
+      #|  let audio = @disk.load_wav(src)
+      #|  assert_eq(audio.frames,705600)
+      #|  let copy = @pt.PeakIndex::open(audio.encode())
+      #|  @disk.pack(copy,dest)
+      #|  let reader = @disk.Reader::cached(dest,4)
+      #|  defer reader.close()
+      #|  reader.audit()
+      #|  let windows = reader.batch([{start:64L,end:128L},{start:0L,end:reader.frames}])
+      #|  assert_eq(windows[0].peaks[0].low,-0.01348876953125)
+      #|  assert_eq(windows[1].peaks,copy.query(0,copy.frames,1)[0].peaks)
+      #|  let report = @disk.quality(src)
+      #|  assert_eq(report.channels[0].peak,0.699951171875)
+      #|  assert_eq(report.pairs.length(),1)
+      #|  println("Consumer verified 705600 frames and two channels")
+      #|}
+    ),
+  )
+  ignore(@process.run("moon", ["work", "init", "library", "app"], cwd=root))
+  let run = @process.run(
+    "moon",
+    [
+      "run",
+      ".",
+      "--target",
+      target,
+      "--deny-warn",
+      "--",
+      lib + "/examples/piano.wav",
+      root + "/test.mpt2",
+    ],
+    cwd=app,
+    stdout=Collect,
+  )
+  guard run.exit_code == 0 &&
+    run
+    .stdout_text()
+    .contains("Consumer verified 705600 frames and two channels") else {
+    fail("consumer did not complete: \{run.stdout_text()}")
+  }
+  println(run.stdout_text())
+}

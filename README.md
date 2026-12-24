@@ -464,6 +464,23 @@ region fits the cache. Timings use millisecond resolution in a fixed order
 with uncontrolled OS caching. RSS covers the whole run. Individual readings
 do not predict memory scaling or random access performance.
 
+## Test the packaged library
+
+From the repository root, run these commands with MoonBit and an archive
+tool (Windows tar or Unix unzip). Only use a trusted local package.
+
+```sh
+moon package
+moon run checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.1.0.zip wasm
+```
+
+Use `native` in place of `wasm` with a supported C toolchain. The check
+extracts the zip into a fresh workspace beside an independent application.
+The application imports the public root and disk packages, reads the bundled
+sample, round-trips the index, checks two ranges and analyzes the channels.
+Expect `Consumer verified 705600 frames and two channels`. This local
+workspace test does not verify installation from the registry.
+
 ## Verification and sources
 
 Run `moon fmt --check`, `moon info`, then `moon check` and `moon test` with

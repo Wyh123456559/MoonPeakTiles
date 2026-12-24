@@ -30,8 +30,11 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: moon fmt checks/rf64.mbtx --check
+      - run: moon fmt checks/consumer.mbtx --check
       - run: moon info
       - run: git diff --exit-code
+      - run: moon package
+      - run: moon run --deny-warn checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.1.0.zip wasm
       - run: moon check --target wasm,wasm-gc,js,native --deny-warn
       - run: moon test --target wasm,wasm-gc,js,native --deny-warn
       - run: moon build examples/viewer --target js --deny-warn
