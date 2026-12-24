@@ -26,6 +26,8 @@ pub async fn load_wav(String) -> @peaktiles.PeakIndex
 
 pub async fn pack(@peaktiles.PeakIndex, String) -> Unit
 
+pub async fn quality(String, block? : Int32) -> Quality
+
 pub async fn recover(String, String) -> Int64
 
 pub async fn resume_wav(Array[String], Int32, String, String) -> Int64
@@ -40,6 +42,17 @@ pub(all) suberror AudioError {
 pub fn AudioError::message(Self) -> String
 
 // Types and methods
+#derive(@json.ToJson)
+pub struct Quality {
+  rate : Int32
+  frames : Int64
+  block : Int32
+  channels : Array[@peaktiles.ChannelStats]
+  pairs : Array[@peaktiles.Balance]
+  clips : Array[@peaktiles.Clip]
+  quiet : @peaktiles.PauseReport
+}
+
 pub struct Reader {
   rate : Int32
   channels : Int32

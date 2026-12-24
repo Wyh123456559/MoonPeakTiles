@@ -122,6 +122,16 @@ the ceiling). It leaves at twice the entry level or higher. Inspect the
 reported thresholds before treating the intervals as editing suggestions.
 This is a level detector and cannot identify speech.
 
+### Review a recording
+
+`moon run cmd/peaks --target wasm -- quality examples/piano.wav 441 quality.json`
+decodes a WAV or RF64 once. `@disk.quality(path, block=441)` reports
+stats per channel, every distinct channel pair, suspected clipping
+(absolute amplitude ≥0.999 for at least three frames) and adaptive pauses
+of at least half a second after bridging gaps up to 20 ms. Energy and
+event limits above apply. For the sample expect two channels, one pair
+and no clips. These findings guide human review.
+
 ### Compare a channel pair
 
 Run `moon run cmd/peaks --target wasm -- balance examples/piano.wav 1 2 pair.json`.

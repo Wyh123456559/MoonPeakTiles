@@ -143,6 +143,14 @@ async fn run(args : Array[String]) -> Unit {
       )
       println("\{n} frames after checkpoint")
     }
+    ["quality", src, block, dest] => {
+      let report = @disk.quality(src, block=@string.parse_int(block))
+      @fs.write_text(
+        dest,
+        ToJson::to_json(report).stringify(),
+        create_mode=CreateNew,
+      )
+    }
     ["bbc", src, bits, dest] => {
       let w = @pt.Waveform::from_index(
         @disk.load_wav(src),
