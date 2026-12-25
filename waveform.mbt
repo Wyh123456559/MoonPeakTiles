@@ -148,21 +148,97 @@ pub fn Waveform::json(self : Waveform) -> String {
 }
 
 ///|
+/// Input is one grammar-checked JSON number. Defer trailing zeros so that
+/// even a very long coefficient can be cancelled by a negative exponent.
+fn exact_decimal(token : StringView) -> Int32? {
+  let negative = token[0] == '-'
+  let mut i = if negative { 1 } else { 0 }
+  let mut value = 0L
+  let mut zeros = 0L
+  let mut decimals = 0L
+  let mut fraction = false
+  while i < token.length() {
+    let ch = token[i]
+    i += 1
+    if ch == 'e' || ch == 'E' {
+      break
+    }
+    if ch == '.' {
+      fraction = true
+      continue
+    }
+    if fraction {
+      decimals += 1L
+    }
+    if ch == '0' {
+      if value != 0L {
+        zeros += 1L
+      }
+      continue
+    }
+    if zeros > 9L {
+      return None
+    }
+    while zeros > 0L {
+      value *= 10L
+      if value > 2147483648L {
+        return None
+      }
+      zeros -= 1L
+    }
+    value = value * 10L + (ch.to_int() - 48).to_int64()
+    if value > 2147483648L {
+      return None
+    }
+  }
+  if value == 0L {
+    return Some(0)
+  }
+  let mut exponent = 0L
+  if i < token.length() {
+    let minus = token[i] == '-'
+    if minus || token[i] == '+' {
+      i += 1
+    }
+    // Beyond this bound no decimal point in the input can offset the scale.
+    let bound = token.length().to_int64() + 10L
+    while i < token.length() {
+      exponent = exponent * 10L + (token[i].to_int() - 48).to_int64()
+      if exponent > bound {
+        return None
+      }
+      i += 1
+    }
+    if minus {
+      exponent = -exponent
+    }
+  }
+  let scale = zeros + exponent - decimals
+  guard scale >= 0L && scale <= 9L else { return None }
+  for _ in 0..<scale.to_int() {
+    value *= 10L
+  }
+  let signed = if negative { -value } else { value }
+  guard signed >= -2147483648L && signed <= 2147483647L else { return None }
+  Some(signed.to_int())
+}
+
+///|
 fn integer(v : Json, key : String, index~ : Int32 = -1) -> Int32 raise {
-  guard v is Number(x, ..) &&
-    x.is_finite() &&
-    x >= -2147483648.0 &&
-    x <= 2147483647.0 &&
-    x.to_int().to_double() == x else {
+  guard v is Number(_, repr=Some(token)) && exact_decimal(token) is Some(x) else {
     let path = if index < 0 { key } else { "data[\{index}]" }
     fail("BBC \{path}: expected a signed 32-bit integer")
   }
-  x.to_int()
+  x
 }
 
 ///|
 pub fn Waveform::parse_json(text : String) -> Waveform raise {
-  let j = @json.parse(text, reject_duplicate_keys=true)
+  let j = @json.parse(
+    text,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  )
   guard j is Object(fields) else { fail("BBC root: expected an object") }
   let keys = [
     "version", "sample_rate", "samples_per_pixel", "channels", "length", "bits",

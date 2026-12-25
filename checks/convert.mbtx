@@ -11,6 +11,27 @@ async fn main {
   defer @fs.remove(dir, recursive=true)
   let src = dir + "/padded.json"
   let dest = dir + "/pixel.dat"
+  let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
+  let input = "{\"version\":2,\"channels\":1,\"sample_rate\":44100,\"samples_per_pixel\":64,\"length\":1,\"bits\":8,\"data\":[-1,VALUE]}"
+  for value in ["1.0000000000000001", "1e-400", "127.000000000000001", "1e0"] {
+    @fs.write_text(src, input.replace_all(old="VALUE", new=value))
+    let result = @process.run(
+      "moonrun",
+      [cli, "--", "convert", src, dest],
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    if value == "1e0" {
+      assert_eq(result.exit_code, 0)
+      assert_true(@fs.read_binary(dest)[24:] == b"\xff\x01")
+      @fs.remove(dest)
+    } else {
+      assert_eq(result.exit_code, 1)
+      assert_true(result.stderr_text().contains("data[1]"))
+      assert_false(@fs.exists(dest))
+    }
+    println("\{value}: exit \{result.exit_code}")
+  }
   let json = b"{\"version\":2,\"channels\":1,\"sample_rate\":8000,\"samples_per_pixel\":64,\"length\":1,\"bits\":8,\"data\":[-128,127]}"
   @fs.write_binary(src, json)
   let spaces = Bytes::make(1000000, b' ')
@@ -22,9 +43,7 @@ async fn main {
     assert_eq(@fs.file_size(src), size)
     let run = @process.run(
       "moonrun",
-      [
-        "_build/wasm/debug/build/cmd/peaks/peaks.wasm", "--", "convert", src, dest,
-      ],
+      [cli, "--", "convert", src, dest],
       stderr=Collect,
       accepted_exit_code=_ => true,
     )

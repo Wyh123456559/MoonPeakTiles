@@ -85,6 +85,11 @@ to nearest (ties away from zero), saturating positive full scale. Peaks
 outside ±1 are rejected. The format omits the exact final frame count.
 JSON diagnostics name missing, unknown and invalid fields. Invalid extrema
 include the zero-based data index and, for binary pairs, the byte offset.
+Header and sample numbers must be exact integers in decimal notation.
+Equivalent values such as 1, 1.00 and 10e-1 are accepted. Values such as
+1.0000000000000001 and 1e-400 fail before writing, even when a floating-point
+conversion would round them to integers. Pass the original JSON text to
+Waveform::parse_json to retain this distinction.
 
 To check a downstream reader, use Node.js 22 and a fresh dependency
 directory outside the checkout. [BBC waveform-data 4.5.2](https://www.npmjs.com/package/waveform-data/v/4.5.2)
