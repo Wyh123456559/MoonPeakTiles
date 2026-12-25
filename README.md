@@ -75,7 +75,11 @@ from the format description. No upstream code or samples are bundled.
 Use `Waveform::parse_binary` or `parse_json`, then `pixel`, `binary` or `json`.
 Supports signed 8/16-bit pairs, 1–8 channels, positive signed 32-bit
 dimensions and up to two million channel pixels. CLI conversion caps input
-at 40 MB. Unknown fields and duplicate keys are rejected.
+at 40,000,000 bytes including JSON whitespace. To exercise the limit, run
+`moon build cmd/peaks --target wasm` followed by
+`moon run --deny-warn checks/convert.mbtx`. The check reads back the signed
+pair at 39,999,999 and 40,000,000 bytes and requires rejection without a
+file at 40,000,001. Unknown fields and duplicate keys are rejected.
 RIFF export uses MPT1 limits and 64 frames per pixel. Quantization rounds
 to nearest (ties away from zero), saturating positive full scale. Peaks
 outside ±1 are rejected. The format omits the exact final frame count.
@@ -422,7 +426,8 @@ after damage. Keep the source identity alongside the index in the host applicati
 
 WAV input streams in blocks. Opening loads the full index and rebuilds upper levels.
 The cap is 2,000,000 leaf entries across 1–8 channels (about 24 minutes at
-44.1 kHz stereo). The index retains extrema only. Keep the original for samples,
+44.1 kHz stereo). The native capacity test seeds a silent prefix, pushes the
+last samples, rejects overflow, and reopens a 32,000,020-byte mono MPT1. The index retains extrema only. Keep the original for samples,
 cue points and metadata. No audio is rewritten. For source verification
 use tracked MPT2. BBC interchange is separate from index storage.
 

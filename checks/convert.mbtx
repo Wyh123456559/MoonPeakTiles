@@ -1,0 +1,45 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+}
+----
+
+///|
+async fn main {
+  let dir = @fs.tmpdir(prefix="convert")
+  defer @fs.remove(dir, recursive=true)
+  let src = dir + "/padded.json"
+  let dest = dir + "/pixel.dat"
+  let json = b"{\"version\":2,\"channels\":1,\"sample_rate\":8000,\"samples_per_pixel\":64,\"length\":1,\"bits\":8,\"data\":[-128,127]}"
+  @fs.write_binary(src, json)
+  let spaces = Bytes::make(1000000, b' ')
+  for _ in 0..<39 {
+    @fs.write_binary(src, spaces, append=true)
+  }
+  @fs.write_binary(src, spaces[:999999 - json.length()], append=true)
+  for size in [39999999L, 40000000L, 40000001L] {
+    assert_eq(@fs.file_size(src), size)
+    let run = @process.run(
+      "moonrun",
+      [
+        "_build/wasm/debug/build/cmd/peaks/peaks.wasm", "--", "convert", src, dest,
+      ],
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    if size <= 40000000L {
+      guard run.exit_code == 0 else { fail(run.stderr_text()) }
+      let bytes = @fs.read_binary(dest)
+      assert_eq(bytes.length(), 26)
+      assert_true(bytes[24:] == b"\x80\x7f")
+      @fs.remove(dest)
+      @fs.write_binary(src, b" ", append=true)
+    } else {
+      assert_eq(run.exit_code, 1)
+      assert_true(run.stderr_text().contains("40000000"))
+      assert_false(@fs.exists(dest))
+    }
+    println("\{size} bytes: exit \{run.exit_code}")
+  }
+}

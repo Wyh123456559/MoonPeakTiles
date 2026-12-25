@@ -50,6 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: moon update
       - run: moon fmt --check
+      - run: moon fmt checks/convert.mbtx --check
       - run: moon fmt checks/rf64.mbtx --check
       - run: moon fmt checks/consumer.mbtx --check
       - run: moon info
@@ -58,6 +59,11 @@ jobs:
       - run: moon run --deny-warn checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.1.0.zip wasm
       - run: moon check --target wasm,wasm-gc,js,native --deny-warn
       - run: moon test --target wasm,wasm-gc,js,native --deny-warn
+      - name: Test the decimal 40 MB converter limit
+        if: runner.os == 'Linux'
+        run: |
+          moon build cmd/peaks --target wasm --deny-warn
+          moon run --deny-warn checks/convert.mbtx
       - run: moon build examples/viewer --target js --deny-warn
       - run: moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
       - run: moon run cmd/peaks --target native --deny-warn -- quality examples/piano.wav 441 quality.json

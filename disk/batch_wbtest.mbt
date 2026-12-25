@@ -27,6 +27,16 @@ async test "batch plans before reading, deduplicates pages and preserves caller 
   for i, s in spans {
     assert_eq(out[i], r.query(s.start, s.end, 1)[0])
   }
-  let many = Array::make(4097, spans[0])
+  let many = Array::makei(4097, i => spans[i % spans.length()])
+  for n in [4095, 4096] {
+    let results = r.batch(many[:n])
+    assert_eq(results.length(), n)
+    for i, item in results {
+      assert_eq(item, out[i % out.length()])
+    }
+  }
+  let before = r.cache_stats()
   assert_true((Some(r.batch(many[:])) catch { _ => None }) is None)
+  assert_eq(r.cache_stats(), before)
+  assert_eq(r.batch(many[:1])[0], out[0])
 }

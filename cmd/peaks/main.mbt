@@ -165,8 +165,11 @@ async fn run(args : Array[String]) -> Unit {
       }
     }
     ["convert", src, dest] => {
-      guard @fs.file_size(src) <= 40000000L else {
-        fail("waveform file exceeds 40 MB")
+      let bytes = @fs.file_size(src)
+      guard bytes <= 40000000L else {
+        fail(
+          "\{src}: \{bytes} bytes exceeds the 40000000 byte conversion limit",
+        )
       }
       if src.has_suffix(".dat") && dest.has_suffix(".json") {
         let w = @pt.Waveform::parse_binary(@fs.read_binary(src))
