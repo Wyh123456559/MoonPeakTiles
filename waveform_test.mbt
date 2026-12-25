@@ -38,3 +38,44 @@ test "BBC rejects extension fields, duplicate keys and illegal pairs" {
     )
   }
 }
+
+///|
+test "BBC diagnostics identify the offending field, element or byte" {
+  let good = "{\"version\":2,\"channels\":1,\"sample_rate\":8000,\"samples_per_pixel\":64,\"bits\":8,\"length\":1,\"data\":[-5,3]}"
+  for
+    (old, replacement, expected) in [
+      ("\"channels\":1,", "", "missing field channels"),
+      ("\"channels\":1", "\"channels\":null", "channels: expected"),
+      ("\"channels\":1", "\"channels\":0", "channels: expected 1..8"),
+      ("\"channels\":1", "\"channels\":\"1\"", "channels: expected"),
+      ("\"bits\":8", "\"bits\":8,\"ext\":0", "unknown field \"ext\""),
+      ("8000", "0", "sample_rate:"),
+      ("64", "-1", "samples_per_pixel:"),
+      ("\"bits\":8", "\"bits\":32", "bits:"),
+      ("\"length\":1", "\"length\":2000001", "length:"),
+      ("[-5,3]", "null", "data: expected an array"),
+      ("[-5,3]", "[0]", "data: expected 2"),
+      ("[-5,3]", "[-5,null]", "data[1]"),
+      ("[-5,3]", "[-129,3]", "data[0]"),
+      ("[-5,3]", "[4,3]", "data[1]: maximum"),
+    ] {
+    let msg = try {
+      ignore(
+        @peaktiles.Waveform::parse_json(good.replace_all(old~, new=replacement)),
+      )
+      ""
+    } catch {
+      e => e.to_string()
+    }
+    assert_true(msg.contains(expected))
+  }
+  let bytes = @peaktiles.Waveform::parse_json(good).binary().to_array()
+  bytes[24] = 4
+  let msg = try {
+    ignore(@peaktiles.Waveform::parse_binary(Bytes::from_array(bytes[:])))
+    ""
+  } catch {
+    e => e.to_string()
+  }
+  assert_true(msg.contains("data[1] at byte 25"))
+}

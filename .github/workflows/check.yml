@@ -50,6 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: moon update
       - run: moon fmt --check
+      - run: moon fmt checks/interop.mbtx --check
       - run: moon fmt checks/convert.mbtx --check
       - run: moon fmt checks/rf64.mbtx --check
       - run: moon fmt checks/consumer.mbtx --check
@@ -64,6 +65,11 @@ jobs:
         run: |
           moon build cmd/peaks --target wasm --deny-warn
           moon run --deny-warn checks/convert.mbtx
+      - name: Exchange both bit depths with BBC waveform-data
+        if: runner.os == 'Linux'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bbc" --ignore-scripts --no-audit --no-fund --no-save waveform-data@4.5.2
+          moon run --deny-warn checks/interop.mbtx -- "$RUNNER_TEMP/bbc/node_modules/waveform-data"
       - run: moon build examples/viewer --target js --deny-warn
       - run: moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
       - run: moon run cmd/peaks --target native --deny-warn -- quality examples/piano.wav 441 quality.json

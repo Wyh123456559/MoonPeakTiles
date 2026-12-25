@@ -17,15 +17,17 @@ fn wave_size(
   bits : Int32,
   length : Int32,
 ) -> Int32 raise {
-  guard rate > 0 &&
-    channels >= 1 &&
-    channels <= 8 &&
-    step > 0 &&
-    (bits == 8 || bits == 16) &&
-    length > 0 &&
-    length <= 2000000 / channels else {
+  guard rate > 0 else { fail("BBC sample_rate: expected a positive integer") }
+  guard channels >= 1 && channels <= 8 else {
+    fail("BBC channels: expected 1..8")
+  }
+  guard step > 0 else {
+    fail("BBC samples_per_pixel: expected a positive integer")
+  }
+  guard bits == 8 || bits == 16 else { fail("BBC bits: expected 8 or 16") }
+  guard length > 0 && length <= 2000000 / channels else {
     fail(
-      "expected v2, positive rate and samples per pixel, 1..8 channels, 8/16 bits and 1..2000000 channel pixels",
+      "BBC length: expected 1..\{2000000 / channels} for \{channels} channels",
     )
   }
   length * channels * 2
@@ -113,7 +115,7 @@ pub fn Waveform::parse_binary(b : Bytes) -> Waveform raise {
   let channels = word(b, 20)
   let n = wave_size(rate, channels, step, bits, length)
   guard b.length() == 24 + n * (bits / 8) else {
-    fail("BBC payload length mismatch")
+    fail("BBC data: expected \{24+n*(bits/8)} total bytes, got \{b.length()}")
   }
   let data = []
   for i in 0..<n {
@@ -123,7 +125,9 @@ pub fn Waveform::parse_binary(b : Bytes) -> Waveform raise {
     } else {
       (b[j].to_int() | (b[j + 1].to_int() << 8)) << 16 >> 16
     }
-    guard i % 2 == 0 || x >= data[i - 1] else { fail("reversed BBC extrema") }
+    guard i % 2 == 0 || x >= data[i - 1] else {
+      fail("BBC data[\{i}] at byte \{j}: maximum below minimum")
+    }
     data.push(x)
   }
   { rate, step, length, channels, bits, data, }
@@ -144,13 +148,14 @@ pub fn Waveform::json(self : Waveform) -> String {
 }
 
 ///|
-fn integer(v : Json) -> Int32 raise {
+fn integer(v : Json, key : String, index~ : Int32 = -1) -> Int32 raise {
   guard v is Number(x, ..) &&
     x.is_finite() &&
     x >= -2147483648.0 &&
     x <= 2147483647.0 &&
     x.to_int().to_double() == x else {
-    fail("expected a signed integer")
+    let path = if index < 0 { key } else { "data[\{index}]" }
+    fail("BBC \{path}: expected a signed 32-bit integer")
   }
   x.to_int()
 }
@@ -158,34 +163,43 @@ fn integer(v : Json) -> Int32 raise {
 ///|
 pub fn Waveform::parse_json(text : String) -> Waveform raise {
   let j = @json.parse(text, reject_duplicate_keys=true)
-  guard j is Object(fields) &&
-    fields.length() == 7 &&
-    j
-    is {
-      "version": Number(2.0, ..),
-      "sample_rate": r,
-      "samples_per_pixel": s,
-      "channels": c,
-      "length": l,
-      "bits": b,
-      "data": Array(items),
-      ..
-    } else {
-    fail("expected exactly the seven BBC v2 fields")
+  guard j is Object(fields) else { fail("BBC root: expected an object") }
+  let keys = [
+    "version", "sample_rate", "samples_per_pixel", "channels", "length", "bits",
+    "data",
+  ]
+  for key in fields.keys() {
+    guard keys.contains(key) else {
+      fail("BBC unknown field \{Json::string(key).stringify()}")
+    }
   }
-  let rate = integer(r)
-  let channels = integer(c)
-  let length = integer(l)
-  let step = integer(s)
-  let bits = integer(b)
+  for key in keys {
+    guard fields.contains(key) else { fail("BBC missing field \{key}") }
+  }
+  guard integer(fields["version"], "version") == 2 else {
+    fail("BBC version: expected 2")
+  }
+  let rate = integer(fields["sample_rate"], "sample_rate")
+  let channels = integer(fields["channels"], "channels")
+  let length = integer(fields["length"], "length")
+  let step = integer(fields["samples_per_pixel"], "samples_per_pixel")
+  let bits = integer(fields["bits"], "bits")
+  guard fields["data"] is Array(items) else {
+    fail("BBC data: expected an array")
+  }
   let n = wave_size(rate, channels, step, bits, length)
-  guard items.length() == n else { fail("BBC data length mismatch") }
+  guard items.length() == n else {
+    fail("BBC data: expected \{n} integers, got \{items.length()}")
+  }
   let scale = 1 << (bits - 1)
   let data = []
   for i, v in items {
-    let x = integer(v)
-    guard x >= -scale && x < scale && (i % 2 == 0 || x >= data[i - 1]) else {
-      fail("invalid BBC extrema at data index \{i}")
+    let x = integer(v, "data", index=i)
+    guard x >= -scale && x < scale else {
+      fail("BBC data[\{i}]: expected \{-scale}..\{scale-1}")
+    }
+    guard i % 2 == 0 || x >= data[i - 1] else {
+      fail("BBC data[\{i}]: maximum below minimum")
     }
     data.push(x)
   }

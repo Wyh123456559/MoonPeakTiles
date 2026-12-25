@@ -1,0 +1,61 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn main {
+  guard @env.args()[1:] is [module_path] else {
+    fail("pass the installed waveform-data package directory")
+  }
+  let dir = @fs.tmpdir(prefix="bbc")
+  defer @fs.remove(dir, recursive=true)
+  // The CommonJS adapter consumes both files and exports each in the opposite format.
+  let adapter =
+    #|const fs = require('node:fs'), assert = require('node:assert/strict');
+    #|const [pkg, base, bits] = process.argv.slice(1);
+    #|const Wave = require(require('node:path').resolve(pkg));
+    #|const raw = fs.readFileSync(base + '.dat');
+    #|const input = JSON.parse(fs.readFileSync(base + '.json','utf8'));
+    #|const a = Wave.create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+    #|const b = Wave.create(input);
+    #|assert.deepEqual([a.sample_rate,a.channels,a.scale,a.bits,a.length],[44100,2,64,+bits,11025]);
+    #|const json = a.toJSON();
+    #|assert.deepEqual(json,input);
+    #|assert.equal(b.channel(1).max_sample(11024),input.data.at(-1));
+    #|fs.writeFileSync(base + '.external.json', JSON.stringify(json));
+    #|fs.writeFileSync(base + '.external.dat', Buffer.from(b.toArrayBuffer()));
+  for bits in ["8", "16"] {
+    let base = dir + "/" + bits
+    let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
+    for ext in [".dat", ".json"] {
+      ignore(
+        @process.run("moonrun", [
+          cli,
+          "--",
+          "bbc",
+          "examples/piano.wav",
+          bits,
+          base + ext,
+        ]),
+      )
+    }
+    ignore(@process.run("node", ["-e", adapter, module_path, base, bits]))
+    ignore(
+      @process.run("moonrun", [
+        cli,
+        "--",
+        "convert",
+        base + ".external.json",
+        base + ".back.dat",
+      ]),
+    )
+    let reference = @fs.read_binary(base + ".dat")
+    assert_eq(@fs.read_binary(base + ".external.dat"), reference)
+    assert_eq(@fs.read_binary(base + ".back.dat"), reference)
+    println("\{bits} bits: 11025 stereo pixels matched in both formats")
+  }
+}

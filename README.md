@@ -83,6 +83,23 @@ file at 40,000,001. Unknown fields and duplicate keys are rejected.
 RIFF export uses MPT1 limits and 64 frames per pixel. Quantization rounds
 to nearest (ties away from zero), saturating positive full scale. Peaks
 outside ±1 are rejected. The format omits the exact final frame count.
+JSON diagnostics name missing, unknown and invalid fields. Invalid extrema
+include the zero-based data index and, for binary pairs, the byte offset.
+
+To check a downstream reader, use Node.js 22 and a fresh dependency
+directory outside the checkout. [BBC waveform-data 4.5.2](https://www.npmjs.com/package/waveform-data/v/4.5.2)
+(LGPL-3.0) is a test-only dependency installed separately.
+
+```sh
+npm install --prefix ../bbc --ignore-scripts --no-save waveform-data@4.5.2
+moon build cmd/peaks --target wasm --deny-warn
+moon run --deny-warn checks/interop.mbtx -- ../bbc/node_modules/waveform-data
+```
+
+The check compares all 11,025 stereo pixels of the bundled recording in
+both JSON and binary, at 8 and 16 bits. The external reader re-exports both
+formats. The original binary must match both the external binary and the
+result of converting the external JSON back to binary.
 
 ## Inspect a local waveform
 
