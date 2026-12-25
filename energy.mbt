@@ -6,12 +6,12 @@ priv struct Moment {
 }
 
 ///|
-pub struct EnergyBuilder {
-  priv rate : Int32
-  priv channels : Int32
-  priv block : Int32
-  priv mut frames : Int64
-  priv bins : Array[Moment]
+struct EnergyBuilder {
+  rate : Int32
+  channels : Int32
+  block : Int32
+  mut frames : Int64
+  bins : Array[Moment]
 }
 
 ///|

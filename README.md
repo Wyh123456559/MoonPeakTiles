@@ -6,7 +6,10 @@ annotation tool can inspect the two channels separately without decoding the WAV
 
 ## Try it from the checkout
 
-Use MoonBit 1.0.0-rc2+ca74ebe6d. Run `moon update` for the registry on first use.
+Use MoonBit 1.0.0-rc2+ca74ebe6d for formatting and interface generation.
+CI also checks 1.0.0-rc3+59b6157b9, whose interface generator uses a
+different comment header. PeakBuilder, EnergyBuilder, ClipDetector and
+PairMeter are opaque types. Use their new, push and finish methods. Run `moon update` for the registry on first use.
 Use fresh output paths on every run. The CLI refuses to overwrite files.
 
 Generate an offline waveform report from a supported WAV or RF64 recording:

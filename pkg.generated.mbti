@@ -44,9 +44,7 @@ pub struct Clip {
   peak : Double
 }
 
-pub struct ClipDetector {
-  // private fields
-}
+type ClipDetector
 pub fn ClipDetector::finish(Self) -> Array[Clip] raise
 pub fn ClipDetector::new(Int32, Double, Int64, limit? : Int32) -> Self raise
 pub fn ClipDetector::push(Self, ArrayView[Double]) -> Unit raise
@@ -58,9 +56,7 @@ pub(all) struct Column {
   peaks : Array[Peak]
 }
 
-pub struct EnergyBuilder {
-  // private fields
-}
+type EnergyBuilder
 pub fn EnergyBuilder::finish(Self) -> EnergyIndex raise
 pub fn EnergyBuilder::new(Int32, Int32, block? : Int32) -> Self raise
 pub fn EnergyBuilder::push(Self, ArrayView[Double]) -> Unit raise
@@ -76,9 +72,7 @@ pub fn EnergyIndex::pauses(Self, Int64, gap? : Int64, ceiling? : Double) -> Paus
 pub fn EnergyIndex::rms(Self, Int64, Int64) -> Array[Double] raise
 pub fn EnergyIndex::stats(Self, Int64, Int64) -> Array[ChannelStats] raise
 
-pub struct PairMeter {
-  // private fields
-}
+type PairMeter
 pub fn PairMeter::finish(Self) -> Balance raise
 pub fn PairMeter::new(Int32, Int32, Int32) -> Self raise
 pub fn PairMeter::push(Self, ArrayView[Double]) -> Unit raise
@@ -103,9 +97,7 @@ pub(all) struct Peak {
   high : Double
 }
 
-pub struct PeakBuilder {
-  // private fields
-}
+type PeakBuilder
 pub fn PeakBuilder::finish(Self) -> PeakIndex raise
 pub fn PeakBuilder::new(Int32, Int32) -> Self raise
 pub fn PeakBuilder::push(Self, ArrayView[Double]) -> Unit raise

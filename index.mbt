@@ -7,11 +7,11 @@ pub(all) struct Peak {
 }
 
 ///|
-pub struct PeakBuilder {
-  priv rate : Int32
-  priv channels : Int32
-  priv bins : Array[Peak]
-  priv mut frames : Int32
+struct PeakBuilder {
+  rate : Int32
+  channels : Int32
+  bins : Array[Peak]
+  mut frames : Int32
 }
 
 ///|

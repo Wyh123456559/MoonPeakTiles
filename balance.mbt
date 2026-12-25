@@ -28,18 +28,18 @@ pub impl ToJson for Balance with fn to_json(self) {
 }
 
 ///|
-pub struct PairMeter {
-  priv channels : Int32
-  priv first : Int32
-  priv second : Int32
-  priv mut frames : Int64
-  priv mut x : Double
-  priv mut y : Double
-  priv mut xx : Double
-  priv mut yy : Double
-  priv mut xy : Double
-  priv mut left : Double
-  priv mut right : Double
+struct PairMeter {
+  channels : Int32
+  first : Int32
+  second : Int32
+  mut frames : Int64
+  mut x : Double
+  mut y : Double
+  mut xx : Double
+  mut yy : Double
+  mut xy : Double
+  mut left : Double
+  mut right : Double
 }
 
 ///|

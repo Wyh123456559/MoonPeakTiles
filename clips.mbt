@@ -8,13 +8,13 @@ pub struct Clip {
 }
 
 ///|
-pub struct ClipDetector {
-  priv threshold : Double
-  priv minimum : Int64
-  priv limit : Int32
-  priv mut pos : Int64
-  priv mut active : Array[Clip?]
-  priv events : Array[Clip]
+struct ClipDetector {
+  threshold : Double
+  minimum : Int64
+  limit : Int32
+  mut pos : Int64
+  mut active : Array[Clip?]
+  events : Array[Clip]
 }
 
 ///|
