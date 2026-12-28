@@ -1,6 +1,7 @@
 import {
   "Wyh123456559/peaktiles/disk",
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
 }
 
@@ -14,5 +15,8 @@ pkgtype(kind: "executable")
 supported_targets = "+wasm+native"
 
 options(
-  "allow-experimental-packages": [ "moonbitlang/core/async/fs" ],
+  "allow-experimental-packages": [
+    "moonbitlang/core/async/fs",
+    "moonbitlang/core/async/stdio",
+  ],
 )

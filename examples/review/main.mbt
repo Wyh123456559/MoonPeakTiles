@@ -76,10 +76,7 @@ async fn report(r : @disk.Reader) -> String {
 }
 
 ///|
-async fn main {
-  guard @env.args()[1:] is [src, dest] else {
-    fail("usage: review INPUT.wav NEW.html")
-  }
+async fn review(src : String, dest : String) -> Unit {
   let dir = @fs.tmpdir(prefix="review")
   defer @fs.remove(dir, recursive=true)
   let path = dir + "/audio.mpt2"
@@ -89,4 +86,18 @@ async fn main {
   let html = report(r)
   @fs.write_text(dest, html, create_mode=CreateNew)
   println("Reviewed \{r.frames} frames in \{r.channels} channels")
+}
+
+///|
+async fn main {
+  guard @env.args()[1:] is [src, dest] else {
+    @stdio.stderr.text.write("usage: review INPUT.wav NEW.html\n")
+    @env.exit(2)
+  }
+  review(src, dest) catch {
+    e => {
+      @stdio.stderr.text.write("review: \{@disk.describe(e)}\n")
+      @env.exit(1)
+    }
+  }
 }

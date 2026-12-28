@@ -1,0 +1,277 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+/// One build of the command line with its own output directory.
+struct Cli {
+  target : String
+  program : String
+  prefix : Array[String]
+  dir : String
+}
+
+///|
+fn Cli::path(self : Cli, name : String) -> String {
+  self.dir + "/" + name
+}
+
+///|
+async fn Cli::spawn(
+  self : Cli,
+  args : Array[String],
+) -> (Int32, String, String) {
+  let result = @process.run(
+    self.program,
+    [..self.prefix, ..args],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  (result.exit_code, result.stdout_text(), result.stderr_text())
+}
+
+///|
+async fn Cli::ok(self : Cli, args : Array[String], text~ : String = "") -> Unit {
+  let (code, out, err) = self.spawn(args)
+  guard code == 0 && out.contains(text) else {
+    fail(
+      "\{self.target} \{args.join(" ")}: exit \{code}, expected \{text}\n\{out}\{err}",
+    )
+  }
+}
+
+///|
+async fn Cli::rejects(
+  self : Cli,
+  args : Array[String],
+  status : Int32,
+  text : String,
+) -> Unit {
+  let (code, _, err) = self.spawn(args)
+  guard code == status && err.contains(text) && !err.contains("FAILED:") else {
+    fail(
+      "\{self.target} \{args.join(" ")}: exit \{code}, expected \{status} \{text}\n\{err}",
+    )
+  }
+}
+
+///|
+async fn Cli::same(self : Cli, a : String, b : String) -> Unit {
+  guard @fs.read_binary(self.path(a)) == @fs.read_binary(self.path(b)) else {
+    fail("\{self.target}: \{a} and \{b} differ")
+  }
+}
+
+///|
+async fn Cli::json(self : Cli, name : String) -> Json {
+  @json.parse(@fs.read_text(self.path(name)))
+}
+
+///|
+/// Expected values describe examples/piano.wav, 705600 stereo frames.
+async fn exercise(cli : Cli) -> Unit {
+  let wav = "examples/piano.wav"
+  let at = name => cli.path(name)
+
+  // In-memory index and its columns.
+  cli.ok(
+    ["build", wav, at("piano.mpt")],
+    text="705600 frames, 44100 Hz, 2 channels",
+  )
+  cli.ok(["json", at("piano.mpt"), "64", "256", "2", at("detail.json")])
+  guard cli.json("detail.json")
+    is [
+      {
+        "start": Number(64, ..),
+        "end": Number(128, ..),
+        "peaks": [
+          {
+            "low": Number(-0.01348876953125, ..),
+            "high": Number(0.014068603515625, ..),
+            ..
+          },
+          _,
+        ],
+        ..
+      },
+      { "start": Number(128, ..), "end": Number(256, ..), .. },
+    ] else {
+    fail("unexpected columns in detail.json")
+  }
+  cli.ok(["svg", at("piano.mpt"), "0", "eof", "960", at("overview.svg")])
+
+  // Paged index, from the MPT1 file and directly from the recording.
+  cli.ok(["pack", at("piano.mpt"), at("piano.mpt2")])
+  cli.ok(["stream", at("direct.mpt2"), wav], text="705600 frames indexed")
+  cli.same("piano.mpt2", "direct.mpt2")
+  cli.ok(["verify", at("piano.mpt2")], text="Verified 705600 frames")
+  cli.ok(["window", at("piano.mpt2"), "16320", "32832", "129", at("zoom.json")])
+  guard cli.json("zoom.json") is Array(zoom) && zoom.length() == 129 else {
+    fail("expected 129 columns")
+  }
+
+  // Stream, append and both resume paths must agree on two takes.
+  cli.ok(["stream", at("joined.mpt2"), wav, wav], text="1411200 frames indexed")
+  cli.ok(["append", at("direct.mpt2"), at("appended.mpt2"), wav])
+  cli.ok(["resume", at("first.mpt2"), "1", at("resumed.mpt2"), wav, wav])
+  cli.ok(["resume", at("first.mpt2"), "1", at("reused.mpt2"), wav, wav])
+  for name in ["appended.mpt2", "resumed.mpt2", "reused.mpt2"] {
+    cli.same("joined.mpt2", name)
+  }
+  cli.ok(["audit", at("joined.mpt2")], text="1411200 frames")
+  cli.ok(["preview", at("joined.mpt2"), "0", "eof", "960", at("paged.svg")])
+  cli.ok(["time", at("joined.mpt2"), "1250", "3000", "256", at("view.json")])
+  guard cli.json("view.json") is [{ "start": String("55104"), .. }, ..] else {
+    fail("1250 ms must expand to frame 55104")
+  }
+  cli.ok([
+    "batch",
+    at("joined.mpt2"),
+    at("regions.json"),
+    "64",
+    "128",
+    "0",
+    "eof",
+    "64",
+    "128",
+  ])
+  guard cli.json("regions.json")
+    is [first, { "end": String("1411200"), .. }, last] &&
+    first == last else {
+    fail("batch results must follow the request order")
+  }
+  cli.ok(["quiet", at("joined.mpt2"), "0.01", "22050", at("quiet.json")])
+
+  // Swapping two identical takes changes nothing. A truncated parent section
+  // is rebuilt from the leaves.
+  cli.ok(
+    [
+      "splice",
+      at("joined.mpt2"),
+      at("edit.mpt2"),
+      "705600",
+      "eof",
+      "0",
+      "705600",
+    ],
+    text="1411200 frames assembled",
+  )
+  cli.same("joined.mpt2", "edit.mpt2")
+  let whole = @fs.read_binary(at("joined.mpt2"))
+  @fs.write_binary(at("cut.mpt2"), whole[:whole.length() - 100])
+  cli.rejects(["verify", at("cut.mpt2")], 1, "length mismatch")
+  cli.ok(["recover", at("cut.mpt2"), at("restored.mpt2")])
+  cli.same("joined.mpt2", "restored.mpt2")
+
+  // Source records reject a different recording order or count.
+  cli.ok(["track", at("tracked.mpt2"), wav])
+  cli.ok(["check-sources", at("tracked.mpt2"), wav], text="sources match")
+  cli.rejects(["check-sources", at("tracked.mpt2"), wav, wav], 1, "source")
+
+  // Measurements.
+  cli.ok(["stats", wav, "1024", at("levels.json")])
+  guard cli.json("levels.json")
+    is [{ "peak": Number(0.699951171875, ..), .. }, _] else {
+    fail("unexpected first channel peak")
+  }
+  cli.ok(["clips", wav, "0.999", "3", at("clips.json")])
+  guard cli.json("clips.json") is [] else { fail("the sample does not clip") }
+  cli.ok(["pauses", wav, "441", "22050", "882", at("pauses.json")])
+  cli.ok(["balance", wav, "1", "2", at("pair.json")])
+  cli.ok(["quality", wav, "441", at("quality.json")])
+  guard cli.json("quality.json")
+    is {
+      "frames": String("705600"),
+      "channels": [_, _],
+      "pairs": [pair],
+      "clips": [],
+      ..
+    } &&
+    pair == cli.json("pair.json") else {
+    fail("quality must repeat the separate reports")
+  }
+
+  // BBC data survives binary, JSON and binary again.
+  cli.ok(["bbc", wav, "16", at("piano.dat")])
+  cli.ok(["convert", at("piano.dat"), at("piano.json")])
+  cli.ok(["convert", at("piano.json"), at("copy.dat")])
+  cli.same("piano.dat", "copy.dat")
+
+  // Failures keep existing files and never leave partial output.
+  let before = @fs.read_binary(at("piano.mpt"))
+  cli.rejects(["build", wav, at("piano.mpt")], 1, "destination exists")
+  assert_true(@fs.read_binary(at("piano.mpt")) == before)
+  cli.rejects(
+    ["stream", at("new"), wav, "README.md"],
+    1,
+    "segment 2 (README.md)",
+  )
+  cli.rejects(
+    ["window", at("piano.mpt2"), "1x", "eof", "1", at("new")],
+    1,
+    "start:",
+  )
+  cli.rejects(
+    ["window", at("piano.mpt2"), "1", "eof", "1", at("new")],
+    1,
+    "aligned",
+  )
+  cli.rejects(["strem", at("new"), wav], 2, "'stream'")
+  for path in [at("new"), at("new.partial")] {
+    assert_false(@fs.exists(path))
+  }
+  let manifest = @fs.read_text("moon.mod")
+  let (_, version, _) = cli.spawn(["--version"])
+  guard manifest.contains("version = \"\{version.trim()}\"") else {
+    fail("--version differs from moon.mod")
+  }
+}
+
+///|
+async fn main {
+  let targets = @env.args()[1:].to_owned()
+  guard !targets.is_empty() && targets.all(t => t == "wasm" || t == "native") else {
+    fail("list the targets to check: wasm, native")
+  }
+  let root = @fs.tmpdir(prefix="peaks-cli")
+  defer @fs.remove(root, recursive=true)
+  let runs = []
+  for i, target in targets {
+    ignore(
+      @process.run("moon", [
+        "build", "cmd/peaks", "--target", target, "--release", "--deny-warn",
+      ]),
+    )
+    let build = "_build/\{target}/release/build/cmd/peaks/peaks"
+    let dir = "\{root}/\{i}"
+    @fs.mkdir(dir)
+    let cli : Cli = if target == "wasm" {
+      { target, dir, program: "moonrun", prefix: [build + ".wasm", "--"], }
+    } else {
+      { target, dir, program: build + ".exe", prefix: [], }
+    }
+    exercise(cli)
+    println("\{target}: command line verified")
+    runs.push(cli)
+  }
+  // Every target must write identical files.
+  let names = @fs.readdir(runs[0].dir, sort=true)
+  for cli in runs[1:] {
+    assert_eq(@fs.readdir(cli.dir, sort=true), names)
+    for name in names {
+      guard @fs.read_binary(runs[0].path(name)) ==
+        @fs.read_binary(cli.path(name)) else {
+        fail("\{name} differs between \{runs[0].target} and \{cli.target}")
+      }
+    }
+    println(
+      "\{names.length()} files match on \{runs[0].target} and \{cli.target}",
+    )
+  }
+}

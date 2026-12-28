@@ -37,16 +37,22 @@ async fn main {
       fail("missing package file \{path}")
     }
   }
+  // Depend on exactly the packaged version.
+  let manifest = @fs.read_text(lib + "/moon.mod")
+  guard manifest.split("version = \"").to_array() is [_, tail, ..] &&
+    tail.split("\"").to_array() is [version, ..] else {
+    fail("missing version in the packaged moon.mod")
+  }
   @fs.write_text(
     app + "/moon.mod",
     (
       #|name = "local/consumer"
       #|version = "0.1.0"
       #|import {
-      #|  "Wyh123456559/peaktiles@0.1.0",
+      #|  "Wyh123456559/peaktiles@VERSION",
       #|}
       #|supported_targets = "+wasm+native"
-    ),
+    ).replace_all(old="VERSION", new=version),
   )
   @fs.write_text(
     app + "/moon.pkg",
