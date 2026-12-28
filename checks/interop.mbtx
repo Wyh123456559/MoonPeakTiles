@@ -11,6 +11,9 @@ async fn main {
   guard @env.args()[1:] is [module_path] else {
     fail("pass the installed waveform-data package directory")
   }
+  let _ = @process.run("moon", [
+    "build", "cmd/peaks", "--target", "wasm", "--release", "--deny-warn",
+  ])
   let dir = @fs.tmpdir(prefix="bbc")
   defer @fs.remove(dir, recursive=true)
   // The CommonJS adapter consumes both files and exports each in the opposite format.
@@ -62,7 +65,7 @@ async fn main {
 
 ///|
 async fn peaks(args : Array[String]) -> Unit {
-  let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
+  let cli = "_build/wasm/release/build/cmd/peaks/peaks.wasm"
   ignore(@process.run("moonrun", [cli, "--", ..args]))
 }
 

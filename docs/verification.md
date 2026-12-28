@@ -52,7 +52,6 @@ selects the large run on push and the small run on pull requests.
 
 ```sh
 npm install --prefix ../bbc --ignore-scripts --no-save waveform-data@4.5.2
-moon build cmd/peaks --target wasm --deny-warn
 moon run --deny-warn checks/interop.mbtx -- ../bbc/node_modules/waveform-data
 ```
 

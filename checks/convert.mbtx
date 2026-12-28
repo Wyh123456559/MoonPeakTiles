@@ -11,7 +11,10 @@ async fn main {
   defer @fs.remove(dir, recursive=true)
   let src = dir + "/padded.json"
   let dest = dir + "/pixel.dat"
-  let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
+  let cli = "_build/wasm/release/build/cmd/peaks/peaks.wasm"
+  let _ = @process.run("moon", [
+    "build", "cmd/peaks", "--target", "wasm", "--release", "--deny-warn",
+  ])
   let input = "{\"version\":2,\"channels\":1,\"sample_rate\":44100,\"samples_per_pixel\":64,\"length\":1,\"bits\":8,\"data\":[-1,VALUE]}"
   for value in ["1.0000000000000001", "1e-400", "127.000000000000001", "1e0"] {
     @fs.write_text(src, input.replace_all(old="VALUE", new=value))

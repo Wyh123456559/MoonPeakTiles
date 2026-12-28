@@ -1,4 +1,11 @@
 _build/
 .mooncakes/
 moon.lock
+# Files written by the documented commands
 *.mpt
+*.mpt2
+/*.dat
+/*.html
+/*.json
+/*.svg
+/*.wav
