@@ -1,0 +1,106 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/double",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn run(tool : String, args : Array[String]) -> Unit {
+  let result = @process.run(tool, args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+    true
+  })
+  guard result.exit_code == 0 else { fail("\{tool}: \{result.stderr_text()}") }
+}
+
+///|
+/// Little-endian float64 samples decoded by FFmpeg.
+fn sample(raw : Bytes, i : Int32) -> Double {
+  let mut bits = 0L
+  for k in 0..<8 {
+    bits = bits | (raw[i * 8 + k].to_int64() << (8 * k))
+  }
+  bits.reinterpret_as_double()
+}
+
+///|
+/// Compare every 64-frame column with a scan of the reference samples.
+fn compare(raw : Bytes, columns : Json, channels : Int32) -> Int32 raise {
+  let frames = raw.length() / 8 / channels
+  guard columns is Array(cols) && cols.length() == (frames + 63) / 64 else {
+    fail("wrong number of columns")
+  }
+  for i, col in cols {
+    guard col is { "peaks": Array(peaks), .. } && peaks.length() == channels else {
+      fail("wrong channel count in column \{i}")
+    }
+    for ch, peak in peaks {
+      let mut low = @double.infinity
+      let mut high = @double.neg_infinity
+      for frame in (i * 64)..<(i * 64 + 64).min(frames) {
+        let x = sample(raw, frame * channels + ch)
+        low = low.min(x)
+        high = high.max(x)
+      }
+      guard peak is { "low": Number(a, ..), "high": Number(b, ..), .. } &&
+        a == low &&
+        b == high else {
+        fail("column \{i}, channel \{ch+1} differs from FFmpeg")
+      }
+    }
+  }
+  frames
+}
+
+///|
+/// FFmpeg writes plain headers for 8 and 16-bit stereo and extensible headers
+/// for wider integers or more channels. The RF64 file copies the same samples.
+/// The odd frame count needs a pad byte for odd frame sizes.
+async fn main {
+  let dir = @fs.tmpdir(prefix="encodings")
+  defer @fs.remove(dir, recursive=true)
+  let cli = "_build/wasm/release/build/cmd/peaks/peaks.wasm"
+  run("moon", [
+    "build", "cmd/peaks", "--target", "wasm", "--release", "--deny-warn",
+  ])
+  for codec in ["pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le"] {
+    for channels in [1, 2, 3, 6] {
+      let base = "\{dir}/\{codec}-\{channels}"
+      let tones = Array::makei(channels, ch => "0.\{ch+1}*sin(\{(ch+3)*997}*t)").join(
+        "|",
+      )
+      let source = "aevalsrc=\{tones}:s=44100:d=0.31"
+      let riff = base + "-riff.wav"
+      let rf64 = base + "-rf64.wav"
+      let quiet = ["-v", "error"]
+      run("ffmpeg", [..quiet, "-f", "lavfi", "-i", source, "-c:a", codec, riff])
+      run(
+        "ffmpeg",
+        [..quiet, "-i", riff, "-c", "copy", "-rf64", "always", rf64],
+      )
+      run("ffmpeg", [..quiet, "-i", riff, "-f", "f64le", base + ".raw"])
+      let raw = @fs.read_binary(base + ".raw")
+      let width = (raw.length() / 8 / channels + 63) / 64
+      for wav in [riff, rf64] {
+        let index = wav + ".mpt2"
+        let json = wav + ".json"
+        run("moonrun", [cli, "--", "stream", index, wav])
+        run("moonrun", [
+          cli,
+          "--",
+          "window",
+          index,
+          "0",
+          "eof",
+          width.to_string(),
+          json,
+        ])
+        let frames = compare(raw, @json.parse(@fs.read_text(json)), channels)
+        guard frames == 13671 else { fail("expected an odd frame count") }
+      }
+      println("\{codec}, \{channels} channels: RIFF and RF64 match FFmpeg")
+    }
+  }
+}

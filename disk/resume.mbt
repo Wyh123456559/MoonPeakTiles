@@ -27,5 +27,5 @@ pub async fn resume_wav(
     }
     ignore(build_tracked(prefix, checkpoint))
   }
-  append_wav(checkpoint, tail, dest)
+  extend_index(checkpoint, tail, dest, completed + 1)
 }

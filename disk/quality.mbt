@@ -19,7 +19,7 @@ pub async fn quality(path : String, block~ : Int32 = 1024) -> Quality {
       Some(s) => s
       None => {
         let c = pcm.channels
-        let energy = @pt.EnergyBuilder::new(pcm.sample_rate, c, block~)
+        let energy = @pt.EnergyBuilder::new(pcm.rate, c, block~)
         let clips = @pt.ClipDetector::new(c, 0.999, 3L)
         let pairs = []
         for i in 1..<(c + 1) {

@@ -3,7 +3,6 @@ name = "Wyh123456559/peaktiles"
 version = "0.1.0"
 
 import {
-  "Ridge-Lab/moonwavkit@0.2.0",
   "moonbitlang/x@0.5.7",
 }
 
@@ -13,6 +12,8 @@ repository = "https://github.com/Wyh123456559/MoonPeakTiles"
 
 readme = "README.md"
 
-description = "Multiresolution waveform indexes for timeline previews"
+keywords = [ "audio", "waveform", "wav", "rf64", "timeline" ]
+
+description = "Index WAV and RF64 recordings once, then query waveform peaks at any zoom level"
 
 supported_targets = "+wasm+wasm-gc+js+native"

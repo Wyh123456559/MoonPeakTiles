@@ -110,10 +110,47 @@ test "signed PCM limits and extensible subformat validation" {
   b.write_int_le(1)
   b.write_bytesview(b"\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71")
   let bytes = b.to_bytes()
-  assert_eq(parse_format(bytes).width, 4)
+  assert_eq(parse_format(bytes, 0L).width, 4)
   let bad = bytes.to_array()
   bad[39] = b'\x00'
   assert_true(
-    (Some(parse_format(Bytes::from_array(bad[:]))) catch { _ => None }) is None,
+    (Some(parse_format(Bytes::from_array(bad[:]), 0L)) catch { _ => None })
+    is None,
   )
+}
+
+///|
+/// Mono 24-bit RF64 with the given ds64 length and sample count.
+fn small_rf64(pcm : Bytes, length : Int64, frames : Int64) -> Bytes {
+  let b = Buffer()
+  b.write_bytesview(b"RF64\xff\xff\xff\xffWAVEds64")
+  b.write_int_le(28)
+  b.write_int64_le((96 + pcm.length()).to_int64())
+  b.write_int64_le(length)
+  b.write_int64_le(frames)
+  b.write_int_le(0)
+  b.write_bytesview(format_chunk(0xfffe, 1, 24)[:])
+  b.write_bytesview(b"data\xff\xff\xff\xff")
+  b.write_bytesview(pcm)
+  b.to_bytes()
+}
+
+///|
+async test "a pad byte counted in ds64 is dropped only when the sample count proves it" {
+  let dir = @fs.tmpdir(prefix="pad")
+  defer @fs.remove(dir, recursive=true)
+  let path = dir + "/in.wav"
+  // Three frames with a pad byte of 0x80, which must never reach a sample.
+  let pcm = b"\x00\x00\x40\x00\x00\xe0\x00\x00\x20\x80"
+  for length in [9L, 10L] {
+    @fs.write_binary(path, small_rf64(pcm, length, 3L))
+    let index = load_wav(path)
+    assert_eq(index.frames, 3)
+    let peak = index.query(0, 3, 1)[0].peaks[0]
+    assert_eq((peak.low, peak.high), (-0.25, 0.5))
+  }
+  for (length, frames) in [(10L, 0L), (10L, 2L), (10L, 4L), (9L, 2L), (8L, 3L)] {
+    @fs.write_binary(path, small_rf64(pcm, length, frames))
+    assert_true((Some(load_wav(path)) catch { _ => None }) is None)
+  }
 }

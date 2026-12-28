@@ -5,6 +5,17 @@ pub async fn append_wav(
   paths : Array[String],
   dest : String,
 ) -> Int64 {
+  extend_index(base, paths, dest, 1)
+}
+
+///|
+/// Diagnostics count segments from `first`, the caller's number for paths[0].
+async fn extend_index(
+  base : String,
+  paths : Array[String],
+  dest : String,
+  first : Int32,
+) -> Int64 {
   guard !paths.is_empty() else { fail("supply new segments to append") }
   let sources = paths.copy()
   let old = Reader::open(base)
@@ -29,7 +40,7 @@ pub async fn append_wav(
           leaves.flush()
         }
       }
-      frames = extend_leaves(leaves, sources, Some(old))
+      frames = extend_leaves(leaves, sources, Some(old), first~)
     },
     verify_paged,
   )

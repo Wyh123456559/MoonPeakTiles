@@ -6,7 +6,7 @@ pub async fn energy(path : String, block~ : Int32 = 1024) -> @pt.EnergyIndex {
     let b = match state {
       Some(b) => b
       None => {
-        let b = @pt.EnergyBuilder::new(pcm.sample_rate, pcm.channels, block~)
+        let b = @pt.EnergyBuilder::new(pcm.rate, pcm.channels, block~)
         state = Some(b)
         b
       }

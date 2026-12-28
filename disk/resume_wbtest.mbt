@@ -11,9 +11,11 @@ async test "retry with corrected tail reuses only the matching ordered prefix" {
   @fs.write_binary(a, fixture(65, 8000))
   @fs.write_binary(b, fixture(63, 8000))
   @fs.write_binary(c, b"RIFF")
-  assert_true(
-    (Some(resume_wav(paths, 2, cp, target)) catch { _ => None }) is None,
-  )
+  let result = Ok(resume_wav(paths, 2, cp, target)) catch { e => Err(e) }
+  guard result is Err(InvalidInput(path=p, segment=3, offset=Some(0L), ..)) &&
+    p == c else {
+    fail("expected the position of the broken file in the full list")
+  }
   assert_false(@fs.exists(target))
   check_sources([a, b], cp)
   let saved = @fs.read_binary(cp)

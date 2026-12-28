@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Wyh123456559/peaktiles/disk"
 
 import {
@@ -20,6 +20,8 @@ pub async fn check_sources(Array[String], String) -> Unit
 
 pub async fn clips(String, Double, Int64, limit? : Int32) -> Array[@peaktiles.Clip]
 
+pub fn describe(Error) -> String
+
 pub async fn energy(String, block? : Int32) -> @peaktiles.EnergyIndex
 
 pub async fn load_wav(String) -> @peaktiles.PeakIndex
@@ -40,6 +42,7 @@ pub(all) suberror AudioError {
   InvalidInput(path~ : String, segment~ : Int32, offset~ : Int64?, reason~ : String)
 }
 pub fn AudioError::message(Self) -> String
+pub impl Show for AudioError
 
 // Types and methods
 #derive(@json.ToJson)
