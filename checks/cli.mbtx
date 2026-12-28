@@ -231,6 +231,10 @@ async fn exercise(cli : Cli) -> Unit {
   guard manifest.contains("version = \"\{version.trim()}\"") else {
     fail("--version differs from moon.mod")
   }
+  let sample = @fs.read_text("examples/quickstart/main.mbt")
+  guard @fs.read_text("README.md").contains(sample.trim()) else {
+    fail("README.md must show examples/quickstart/main.mbt")
+  }
 }
 
 ///|

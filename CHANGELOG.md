@@ -1,0 +1,40 @@
+# Changelog
+
+## 0.2.0
+
+Requires MoonBit 1.0.0-rc3.
+
+### Added
+
+- RIFF files with extensible headers, which FFmpeg and many recorders write for
+  24 and 32-bit samples and for more than two channels. Version 0.1.0 rejected
+  these files and accepted the same samples only as RF64.
+- Integer samples with fewer valid bits than their container, such as 24 in 32.
+- RF64 files from FFmpeg whose data length includes the final pad byte.
+- `load_wav`, `build` and `bbc` accept RF64.
+- BBC version 1 files, the default output of audiowaveform.
+- `peaks --help`, help for every command, `--version` and spelling suggestions.
+- `@disk.describe` returns the text of any error without source locations, and
+  `AudioError` implements `Show`.
+- A quickstart example and guides whose code runs as tests.
+
+### Changed
+
+- Mono BBC `.dat` output uses the version 1 header, as audiowaveform does.
+  Multichannel output is unchanged.
+- An invalid command line exits with status 2. Other failures still exit with 1.
+- Format errors include the byte offset of the offending chunk.
+- RIFF and RF64 share one decoder. MoonWavKit is no longer a dependency.
+
+### Fixed
+
+- Errors in resumed recordings count segments from the start of the full list.
+
+Existing MPT1, MPT2 and source records remain valid. Indexes built from input
+that 0.1.0 accepted are byte for byte the same.
+
+## 0.1.0
+
+First release on mooncakes.io: MPT1 and MPT2 indexes, RF64 input, append,
+resume, splice and recovery, source records, energy and level measurements,
+BBC version 2 exchange, the review report and the waveform inspector.
