@@ -3,27 +3,6 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  compatibility:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f
-        with:
-          version: 1.0.0-rc3+59b6157b9
-          core-version: 1.0.0-rc3+59b6157b9
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - run: moon update
-      - run: moon check --target wasm,wasm-gc,js,native --deny-warn
-      - run: moon test --target wasm,wasm-gc,js,native --deny-warn
-      - run: moon package
-      - run: moon run --deny-warn checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.1.0.zip wasm
   verify:
     strategy:
       fail-fast: false
@@ -31,7 +10,7 @@ jobs:
         # The pinned MoonBit SDK for Darwin requires arm64.
         os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,79 +24,69 @@ jobs:
         run: choco install unzip --yes --no-progress
       - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f
         with:
-          version: 1.0.0-rc2+ca74ebe6d
-          core-version: 1.0.0-rc2+ca74ebe6d
+          version: 1.0.0-rc3+59b6157b9
+          core-version: 1.0.0-rc3+59b6157b9
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - run: moon version --all
       - run: moon update
-      - run: moon fmt --check
-      - run: moon fmt checks/interop.mbtx --check
-      - run: moon fmt checks/convert.mbtx --check
-      - run: moon fmt checks/rf64.mbtx --check
-      - run: moon fmt checks/consumer.mbtx --check
-      - run: moon info
-      - run: git diff --exit-code
-      - run: moon package
-      - run: moon run --deny-warn checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.1.0.zip wasm
-      - run: moon check --target wasm,wasm-gc,js,native --deny-warn
-      - run: moon test --target wasm,wasm-gc,js,native --deny-warn
-      - name: Check exact decimal conversion and the 40 MB input limit
+
+      - name: Format and generated interfaces
+        shell: bash
         run: |
-          moon build cmd/peaks --target wasm --deny-warn
-          moon run --deny-warn checks/convert.mbtx
+          moon fmt --check
+          for script in checks/*.mbtx; do moon fmt "$script" --check; done
+          moon info
+          git diff --exit-code
+      - name: Check
+        run: moon check --target wasm,wasm-gc,js,native --deny-warn
+      - name: Build
+        run: moon build --target wasm,wasm-gc,js,native --deny-warn
+      - name: Test
+        run: moon test --target wasm,wasm-gc,js,native --deny-warn
+      - name: Test release builds
+        run: moon test --target wasm,wasm-gc,js,native --release --deny-warn
+
+      - name: Run every command on native and Wasm and compare the files
+        run: moon run --deny-warn checks/cli.mbtx -- native wasm
+      - name: Check exact decimal conversion and the 40 MB input limit
+        run: moon run --deny-warn checks/convert.mbtx
+      - name: Use the packaged library from another module
+        shell: bash
+        run: |
+          moon package
+          moon run --deny-warn checks/consumer.mbtx -- _build/publish/*.zip wasm
+          moon run --deny-warn checks/consumer.mbtx -- _build/publish/*.zip native
+      - name: Run the examples
+        shell: bash
+        run: |
+          moon run examples/quickstart --target wasm --deny-warn -- examples/piano.wav quickstart.mpt2
+          moon run examples/review --target wasm --deny-warn -- examples/piano.wav review.html
+          moon run examples/review --target native --deny-warn -- examples/piano.wav review-native.html
+          cmp review.html review-native.html
+          moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
+
       - name: Exchange both bit depths with BBC waveform-data
         if: runner.os == 'Linux'
         run: |
           npm install --prefix "$RUNNER_TEMP/bbc" --ignore-scripts --no-audit --no-fund --no-save waveform-data@4.5.2
           moon run --deny-warn checks/interop.mbtx -- "$RUNNER_TEMP/bbc/node_modules/waveform-data"
-      - run: moon build examples/viewer --target js --deny-warn
-      - run: moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
-      - run: moon run cmd/peaks --target native --deny-warn -- quality examples/piano.wav 441 quality.json
-      - run: moon run cmd/peaks --target wasm --deny-warn -- bbc examples/piano.wav 16 piano.dat
-      - run: moon run cmd/peaks --target native --deny-warn -- convert piano.dat piano.json
-      - run: moon run cmd/peaks --target wasm --deny-warn -- convert piano.json copy.dat
-      - run: git diff --no-index --exit-code -- piano.dat copy.dat
-      - run: moon run cmd/peaks --target native --deny-warn -- build examples/piano.wav native.mpt
-      - run: moon run cmd/peaks --target wasm --deny-warn -- build examples/piano.wav portable.mpt
-      - run: git diff --no-index --exit-code -- native.mpt portable.mpt
-      - run: moon run cmd/peaks --target native --deny-warn -- svg portable.mpt 0 eof 960 overview.svg
-      - run: moon run cmd/peaks --target wasm --deny-warn -- json native.mpt 64 256 2 detail.json
-      - run: moon run cmd/peaks --target native --deny-warn -- pack native.mpt piano.mpt2
-      - run: moon run cmd/peaks --target wasm --deny-warn -- verify piano.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- window piano.mpt2 16320 32832 129 zoom.json
-      - run: moon run cmd/peaks --target wasm --deny-warn -- stream direct.mpt2 examples/piano.wav
-      - run: git diff --no-index --exit-code -- piano.mpt2 direct.mpt2
-      - name: Compare both formats with aa9f775
+      - name: Compare both index formats with aa9f775
         if: runner.os == 'Linux'
-        run: sha256sum --check checks/piano.sha256
-      - run: moon run cmd/peaks --target native --deny-warn -- stream joined.mpt2 examples/piano.wav examples/piano.wav
-      - run: moon run cmd/peaks --target wasm --deny-warn -- verify joined.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- resume first.mpt2 1 resumed.mpt2 examples/piano.wav examples/piano.wav
-      - run: moon run cmd/peaks --target wasm --deny-warn -- resume first.mpt2 1 reused.mpt2 examples/piano.wav examples/piano.wav
-      - run: git diff --no-index --exit-code -- joined.mpt2 reused.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- batch reused.mpt2 regions.json 64 128 0 eof 64 128
-      - run: moon run cmd/peaks --target native --deny-warn -- track tracked.mpt2 examples/piano.wav
-      - run: moon run cmd/peaks --target wasm --deny-warn -- check-sources tracked.mpt2 examples/piano.wav
-      - run: moon run cmd/peaks --target native --deny-warn -- stats examples/piano.wav 1024 levels.json
-      - run: moon run cmd/peaks --target wasm --deny-warn -- clips examples/piano.wav 0.999 3 clips.json
-      - run: moon run cmd/peaks --target native --deny-warn -- pauses examples/piano.wav 441 22050 882 adaptive.json
-      - run: moon run cmd/peaks --target wasm --deny-warn -- balance examples/piano.wav 1 2 pair.json
-      - run: moon run examples/review --target native --deny-warn -- examples/piano.wav review.html
-      - run: moon run examples/review --target wasm --deny-warn -- examples/piano.wav review-wasm.html
-      - run: moon run cmd/peaks --target native --deny-warn -- audit joined.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- preview joined.mpt2 0 eof 960 paged.svg
-      - run: moon run cmd/peaks --target native --deny-warn -- recover joined.mpt2 restored.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- verify restored.mpt2
-      - run: moon run cmd/peaks --target native --deny-warn -- splice joined.mpt2 edit.mpt2 16320 16512 0 16448 16320 16512
-      - run: moon run cmd/peaks --target native --deny-warn -- quiet joined.mpt2 0.01 22050 pauses.json
-      - run: moon run cmd/peaks --target native --deny-warn -- time joined.mpt2 1250 3000 256 view.json
-      - name: Install independent RF64 reference tools
+        run: |
+          moon run cmd/peaks --target native --deny-warn -- build examples/piano.wav native.mpt
+          moon run cmd/peaks --target native --deny-warn -- pack native.mpt piano.mpt2
+          sha256sum --check checks/piano.sha256
+      - name: Install independent audio reference tools
         if: runner.os == 'Linux'
         run: |
           if ! command -v ffmpeg || ! command -v ffprobe; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
+      - name: Compare WAV encodings with FFmpeg
+        if: runner.os == 'Linux'
+        run: moon run --deny-warn checks/encodings.mbtx
       - name: Check a single RF64 file against FFmpeg
         if: runner.os == 'Linux'
         run: moon run --deny-warn checks/rf64.mbtx -- ${{ github.event_name == 'pull_request' && 'small' || 'large' }}
