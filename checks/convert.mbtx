@@ -23,7 +23,7 @@ async fn main {
     )
     if value == "1e0" {
       assert_eq(result.exit_code, 0)
-      assert_true(@fs.read_binary(dest)[24:] == b"\xff\x01")
+      assert_true(@fs.read_binary(dest)[20:] == b"\xff\x01")
       @fs.remove(dest)
     } else {
       assert_eq(result.exit_code, 1)
@@ -50,8 +50,8 @@ async fn main {
     if size <= 40000000L {
       guard run.exit_code == 0 else { fail(run.stderr_text()) }
       let bytes = @fs.read_binary(dest)
-      assert_eq(bytes.length(), 26)
-      assert_true(bytes[24:] == b"\x80\x7f")
+      assert_eq(bytes.length(), 22)
+      assert_true(bytes[20:] == b"\x80\x7f")
       @fs.remove(dest)
       @fs.write_binary(src, b" ", append=true)
     } else {

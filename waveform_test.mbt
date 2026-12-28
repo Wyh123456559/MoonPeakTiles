@@ -70,12 +70,56 @@ test "BBC diagnostics identify the offending field, element or byte" {
     assert_true(msg.contains(expected))
   }
   let bytes = @peaktiles.Waveform::parse_json(good).binary().to_array()
-  bytes[24] = 4
+  bytes[20] = 4
   let msg = try {
     ignore(@peaktiles.Waveform::parse_binary(Bytes::from_array(bytes[:])))
     ""
   } catch {
     e => e.to_string()
   }
-  assert_true(msg.contains("data[1] at byte 25"))
+  assert_true(msg.contains("data[1] at byte 21"))
+}
+
+///|
+test "BBC version 1 mono files round trip without a channel field" {
+  // Header fields from DataFormat.md: version, flags, rate, step, length.
+  let low = b"\x01\x00\x00\x00\x01\x00\x00\x00\x40\x1f\x00\x00\x00\x01\x00\x00\x02\x00\x00\x00\x80\x7f\xfe\x02"
+  let high = b"\x01\x00\x00\x00\x00\x00\x00\x00\x40\x1f\x00\x00\x00\x01\x00\x00\x01\x00\x00\x00\x00\x80\xff\x7f"
+  for raw in [low, high] {
+    let w = @peaktiles.Waveform::parse_binary(raw)
+    assert_eq((w.rate, w.channels, w.step), (8000, 1, 256))
+    assert_eq(w.pixel(0, 0).low, -1.0)
+    assert_eq(w.binary(), raw)
+    let text = w.json()
+    assert_eq(@peaktiles.Waveform::parse_json(text).binary(), raw)
+    let old = text.replace_all(
+      old="\"version\":2,\"channels\":1",
+      new="\"version\":1",
+    )
+    assert_true(old != text)
+    assert_eq(@peaktiles.Waveform::parse_json(old).binary(), raw)
+    for size in 0..<raw.length() {
+      let part = raw[:size].to_owned()
+      assert_true(
+        (Some(@peaktiles.Waveform::parse_binary(part)) catch { _ => None })
+        is None,
+      )
+    }
+  }
+  // The same samples under a version 2 header describe the same waveform.
+  let v2 = b"\x02" +
+    low[1:20].to_owned() +
+    b"\x01\x00\x00\x00" +
+    low[20:].to_owned()
+  assert_eq(@peaktiles.Waveform::parse_binary(v2).binary(), low)
+  let stereo = "{\"version\":1,\"channels\":2,\"sample_rate\":8000,\"samples_per_pixel\":64,\"bits\":8,\"length\":1,\"data\":[0,0,0,0]}"
+  for
+    bad in [
+      stereo,
+      stereo.replace_all(old="\"version\":1", new="\"version\":3"),
+    ] {
+    assert_true(
+      (Some(@peaktiles.Waveform::parse_json(bad)) catch { _ => None }) is None,
+    )
+  }
 }

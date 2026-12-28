@@ -40,7 +40,8 @@ test "full MPT1 snapshot survives a rejected push and reopens at the exact leaf 
   assert_eq(p.high, 0.75)
   let w = Waveform::from_index(idx, 16)
   let raw = w.binary()
-  assert_eq(raw.length(), 8000024)
+  // 20-byte mono header and two 16-bit extrema per leaf.
+  assert_eq(raw.length(), 8000020)
   let back = Waveform::parse_binary(raw)
   assert_eq(back.pixel(1999999, 0), p)
   assert_eq(back.binary(), raw)

@@ -14,7 +14,7 @@ footer{font:14px monospace;margin:12px 0}#range{width:100%;accent-color:#006761}
 </style>
 <header><div><small>MOONPEAKTILES / LOCAL</small><h1>Waveform inspector</h1></div>
 <label>Open BBC JSON<input hidden type="file" id="file" accept=".json"></label></header>
-<p id="info">Choose a BBC v2 waveform. Files stay on this device.</p>
+<p id="info">Choose a BBC waveform in JSON. Files stay on this device.</p>
 <nav><button id="minus">− Zoom</button><button id="plus">+ Zoom</button><button id="reset">Fit all</button>
 <select id="channel" aria-label="Channel"><option>All channels</option></select>
 <button id="mode">Drag to select</button><button id="next">Next hot peak</button></nav>
@@ -50,7 +50,7 @@ window.mount=(load,plot)=>{
  function zoom(f,x=.5){if(!total)return;let old=size;size=Math.max(1,Math.min(total,Math.round(size*f)));a+=(old-size)*x;render()}
  function open(text,name){
    const j=JSON.parse(text),meta=load(text)
-   if(!meta)throw Error('Expected a valid BBC v2 JSON waveform')
+   if(!meta)throw Error('Expected a valid BBC audiowaveform JSON file')
    ;[total,count,rate,step]=meta.split(',').map(Number)
    chan.length=1;chan.selectedIndex=0
    for(let c=1;c<=count;c++)chan.add(new Option('Channel '+c))

@@ -16,46 +16,74 @@ async fn main {
   // The CommonJS adapter consumes both files and exports each in the opposite format.
   let adapter =
     #|const fs = require('node:fs'), assert = require('node:assert/strict');
-    #|const [pkg, base, bits] = process.argv.slice(1);
+    #|const [pkg, base, bits, channels, length] = process.argv.slice(1);
     #|const Wave = require(require('node:path').resolve(pkg));
     #|const raw = fs.readFileSync(base + '.dat');
     #|const input = JSON.parse(fs.readFileSync(base + '.json','utf8'));
     #|const a = Wave.create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
     #|const b = Wave.create(input);
-    #|assert.deepEqual([a.sample_rate,a.channels,a.scale,a.bits,a.length],[44100,2,64,+bits,11025]);
+    #|assert.deepEqual([a.sample_rate,a.channels,a.scale,a.bits,a.length],[44100,+channels,64,+bits,+length]);
     #|const json = a.toJSON();
     #|assert.deepEqual(json,input);
-    #|assert.equal(b.channel(1).max_sample(11024),input.data.at(-1));
+    #|assert.equal(b.channel(channels - 1).max_sample(length - 1),input.data.at(-1));
     #|fs.writeFileSync(base + '.external.json', JSON.stringify(json));
     #|fs.writeFileSync(base + '.external.dat', Buffer.from(b.toArrayBuffer()));
-  for bits in ["8", "16"] {
-    let base = dir + "/" + bits
-    let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
-    for ext in [".dat", ".json"] {
+  let mono = dir + "/mono.wav"
+  @fs.write_binary(mono, mono_wav(1000))
+  for
+    (name, source, channels, length) in [
+      ("stereo", "examples/piano.wav", "2", "11025"),
+      ("mono", mono, "1", "16"),
+    ] {
+    for bits in ["8", "16"] {
+      let base = "\{dir}/\{name}\{bits}"
+      for ext in [".dat", ".json"] {
+        peaks(["bbc", source, bits, base + ext])
+      }
       ignore(
-        @process.run("moonrun", [
-          cli,
-          "--",
-          "bbc",
-          "examples/piano.wav",
-          bits,
-          base + ext,
+        @process.run("node", [
+          "-e", adapter, module_path, base, bits, channels, length,
         ]),
       )
+      // The library always writes version 2, so mono comes back as version 1.
+      peaks(["convert", base + ".external.json", base + ".back.dat"])
+      peaks(["convert", base + ".external.dat", base + ".external2.json"])
+      peaks(["convert", base + ".external2.json", base + ".back2.dat"])
+      let reference = @fs.read_binary(base + ".dat")
+      assert_eq(@fs.read_binary(base + ".back.dat"), reference)
+      assert_eq(@fs.read_binary(base + ".back2.dat"), reference)
+      if channels != "1" {
+        assert_eq(@fs.read_binary(base + ".external.dat"), reference)
+      }
+      println("\{name}, \{bits} bits: \{length} pixels matched in both formats")
     }
-    ignore(@process.run("node", ["-e", adapter, module_path, base, bits]))
-    ignore(
-      @process.run("moonrun", [
-        cli,
-        "--",
-        "convert",
-        base + ".external.json",
-        base + ".back.dat",
-      ]),
-    )
-    let reference = @fs.read_binary(base + ".dat")
-    assert_eq(@fs.read_binary(base + ".external.dat"), reference)
-    assert_eq(@fs.read_binary(base + ".back.dat"), reference)
-    println("\{bits} bits: 11025 stereo pixels matched in both formats")
   }
+}
+
+///|
+async fn peaks(args : Array[String]) -> Unit {
+  let cli = "_build/wasm/debug/build/cmd/peaks/peaks.wasm"
+  ignore(@process.run("moonrun", [cli, "--", ..args]))
+}
+
+///|
+/// 16-bit mono at 44100 Hz with a full-range pseudorandom signal.
+fn mono_wav(frames : Int32) -> Bytes {
+  let b = Buffer()
+  b.write_bytesview(b"RIFF")
+  b.write_int_le(36 + frames * 2)
+  b.write_bytesview(b"WAVEfmt ")
+  b.write_int_le(16)
+  b.write_int_le(0x10001)
+  b.write_int_le(44100)
+  b.write_int_le(88200)
+  b.write_int_le(0x100002)
+  b.write_bytesview(b"data")
+  b.write_int_le(frames * 2)
+  for i in 0..<frames {
+    let x = i * 7919 % 65536
+    b.write_byte(x.to_byte())
+    b.write_byte((x >> 8).to_byte())
+  }
+  b.to_bytes()
 }

@@ -1,5 +1,5 @@
 ///|
-/// BBC audiowaveform v2. A partial final pixel has no encoded frame count.
+/// BBC audiowaveform data. A partial final pixel has no encoded frame count.
 pub struct Waveform {
   rate : Int32
   channels : Int32
@@ -73,22 +73,17 @@ pub fn Waveform::pixel(
 }
 
 ///|
+/// Mono uses the version 1 header and multichannel data version 2, as in
+/// the files written by audiowaveform itself.
 pub fn Waveform::binary(self : Waveform) -> Bytes {
   let b = Buffer()
-  for
-    v in [
-      2,
-      if self.bits == 8 {
-        1
-      } else {
-        0
-      },
-      self.rate,
-      self.step,
-      self.length,
-      self.channels,
-    ] {
-    b.write_int_le(v)
+  b.write_int_le(if self.channels == 1 { 1 } else { 2 })
+  b.write_int_le(if self.bits == 8 { 1 } else { 0 })
+  b.write_int_le(self.rate)
+  b.write_int_le(self.step)
+  b.write_int_le(self.length)
+  if self.channels > 1 {
+    b.write_int_le(self.channels)
   }
   for x in self.data {
     b.write_byte(x.to_byte())
@@ -100,26 +95,32 @@ pub fn Waveform::binary(self : Waveform) -> Bytes {
 }
 
 ///|
+/// Accepts version 1 (always mono) and version 2 files.
 pub fn Waveform::parse_binary(b : Bytes) -> Waveform raise {
-  guard b.length() >= 24 && word(b, 0) == 2 else {
-    fail("expected 24-byte BBC v2 header")
+  guard b.length() >= 20 else { fail("BBC header: truncated") }
+  let start = match word(b, 0) {
+    1 => 20
+    2 => 24
+    v => fail("BBC version: expected 1 or 2, got \{v}")
   }
+  guard b.length() >= start else { fail("BBC header: truncated") }
   let bits = match word(b, 4) {
     0 => 16
     1 => 8
-    _ => fail("invalid BBC resolution flag")
+    _ => fail("BBC flags: expected 0 (16-bit) or 1 (8-bit)")
   }
   let rate = word(b, 8)
   let step = word(b, 12)
   let length = word(b, 16)
-  let channels = word(b, 20)
+  let channels = if start == 20 { 1 } else { word(b, 20) }
   let n = wave_size(rate, channels, step, bits, length)
-  guard b.length() == 24 + n * (bits / 8) else {
-    fail("BBC data: expected \{24+n*(bits/8)} total bytes, got \{b.length()}")
+  let total = start + n * (bits / 8)
+  guard b.length() == total else {
+    fail("BBC data: expected \{total} total bytes, got \{b.length()}")
   }
   let data = []
   for i in 0..<n {
-    let j = 24 + i * (bits / 8)
+    let j = start + i * (bits / 8)
     let x = if bits == 8 {
       b[j].to_int() << 24 >> 24
     } else {
@@ -134,6 +135,7 @@ pub fn Waveform::parse_binary(b : Bytes) -> Waveform raise {
 }
 
 ///|
+/// Always version 2, which states the channel count.
 pub fn Waveform::json(self : Waveform) -> String {
   let value : Json = {
     "version": 2,
@@ -233,6 +235,7 @@ fn integer(v : Json, key : String, index~ : Int32 = -1) -> Int32 raise {
 }
 
 ///|
+/// Accepts version 2 and version 1, where the channels field is optional.
 pub fn Waveform::parse_json(text : String) -> Waveform raise {
   let j = @json.parse(
     text,
@@ -249,14 +252,26 @@ pub fn Waveform::parse_json(text : String) -> Waveform raise {
       fail("BBC unknown field \{Json::string(key).stringify()}")
     }
   }
-  for key in keys {
-    guard fields.contains(key) else { fail("BBC missing field \{key}") }
+  guard fields.get("version") is Some(v) else {
+    fail("BBC missing field version")
   }
-  guard integer(fields["version"], "version") == 2 else {
-    fail("BBC version: expected 2")
+  let version = integer(v, "version")
+  guard version == 1 || version == 2 else {
+    fail("BBC version: expected 1 or 2, got \{version}")
+  }
+  for key in keys {
+    guard fields.contains(key) || (version == 1 && key == "channels") else {
+      fail("BBC missing field \{key}")
+    }
+  }
+  let channels = match fields.get("channels") {
+    Some(v) => integer(v, "channels")
+    None => 1
+  }
+  guard version == 2 || channels == 1 else {
+    fail("BBC channels: version 1 is always mono")
   }
   let rate = integer(fields["sample_rate"], "sample_rate")
-  let channels = integer(fields["channels"], "channels")
   let length = integer(fields["length"], "length")
   let step = integer(fields["samples_per_pixel"], "samples_per_pixel")
   let bits = integer(fields["bits"], "bits")
