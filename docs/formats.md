@@ -9,14 +9,16 @@ before it decodes the first frame.
 
 | Property | Accepted |
 |---|---|
-| Samples | PCM unsigned 8-bit, signed 16, 24 and 32-bit, IEEE float 32-bit |
+| Samples | Integer PCM up to 32 bits in whole bytes, IEEE float 32-bit |
 | Headers | Plain and extensible. Valid bits may be fewer than the container |
-| Channels and rate | 1–8 channels, any positive rate, same for all segments |
+| Channels and rate | 1–8 channels, 1 to 2147483647 Hz, same for all segments |
 | Chunks | One `fmt ` before one nonempty `data`, other chunks in any position |
 | RIFF size | Must equal the file length, or be left open as described below |
-| RF64 | Leading `ds64` with the exact file size and up to 4096 table entries |
+| RF64 | Leading `ds64` with the exact file size and up to 4096 table entries, all of them used |
 
-- Integer samples are divided by 2^(bits - 1), so full scale is -1.
+- Samples of one byte are unsigned, longer ones signed. Depths such as 12 or 20
+  bits fill the high bits of their bytes. Integers are divided so that full
+  scale is -1.
 - The pad byte after an odd final `data` chunk may be missing in RIFF, as in
   files from Python's `wave` module.
 - FFmpeg counts that pad byte in the RF64 data length. It is ignored when the

@@ -432,17 +432,17 @@ fn parse_format(b : Bytes, offset : Int64) -> Format raise WavError {
   } else {
     u16(b, 0)
   }
-  guard (tag == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) ||
-    (tag == 3 && bits == 32) else {
+  // Depths such as 12 or 20 bits are left-justified in whole bytes as well.
+  guard (tag == 1 && bits >= 1 && bits <= 32) || (tag == 3 && bits == 32) else {
     raise malformed(
       offset,
-      "format \{tag} with \{bits} bits is unsupported, expected PCM 8/16/24/32 or 32-bit float",
+      "format \{tag} with \{bits} bits is unsupported, expected PCM up to 32 bits or 32-bit float",
     )
   }
   guard channels >= 1 && channels <= 8 && rate > 0 else {
     raise malformed(offset, "expected 1..8 channels and a positive sample rate")
   }
-  let width = bits / 8
+  let width = (bits + 7) / 8
   guard stride == channels * width &&
     extent(b, 8) == rate.to_int64() * stride.to_int64() else {
     raise malformed(offset, "inconsistent block alignment or byte rate")

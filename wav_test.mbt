@@ -83,3 +83,42 @@ test "malformed files and wrong ranges report their position" {
   guard short is Err(e) else { fail("accepted a short range") }
   inspect(e, content="byte 0: expected 12 bytes, got 4")
 }
+
+///|
+/// Mono RIFF with integer samples of `bits` valid bits in whole bytes.
+fn mono(bits : Int32, data : Bytes) -> Bytes {
+  let width = (bits + 7) / 8
+  let b = Buffer()
+  b.write_bytesview(b"RIFF")
+  b.write_int_le(36 + data.length())
+  b.write_bytesview(b"WAVEfmt ")
+  b.write_int_le(16)
+  b.write_int_le(0x10001)
+  b.write_int_le(8000)
+  b.write_int_le(8000 * width)
+  b.write_int_le((bits << 16) | width)
+  b.write_bytesview(b"data")
+  b.write_int_le(data.length())
+  b.write_bytesview(data)
+  b.to_bytes()
+}
+
+///|
+test "odd bit depths are left-justified in whole bytes" {
+  let peak = (bits, data) => {
+    let index = @peaktiles.PeakIndex::from_wav(mono(bits, data))
+    let peak = index.query(0, index.frames, 1)[0].peaks[0]
+    (peak.low, peak.high)
+  }
+  // -1 and the largest value of each depth. Up to 8 bits are unsigned.
+  assert_eq(peak(5, b"\x00\xf8"), (-1.0, 15.0 / 16.0))
+  assert_eq(peak(12, b"\x00\x80\xf0\x7f"), (-1.0, 2047.0 / 2048.0))
+  assert_eq(peak(20, b"\x00\x00\x80\xf0\xff\x7f"), (-1.0, 524287.0 / 524288.0))
+  assert_eq(peak(24, b"\x00\x00\x80\xf0\xff\x7f"), (-1.0, 524287.0 / 524288.0))
+  for bits in [0, 33, 64] {
+    let result = Ok(peak(bits, Bytes::make(8, 0))) catch { e => Err(e) }
+    guard result is Err(e) && "\{e}".contains("with \{bits} bits") else {
+      fail("accepted \{bits} bits")
+    }
+  }
+}
