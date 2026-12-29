@@ -18,6 +18,7 @@ pub(all) suberror AudioError {
 }
 
 ///|
+/// Describe the position and the cause in one line.
 pub fn AudioError::message(self : AudioError) -> String {
   match self {
     NonFinite(path~, segment~, frame~, channel~, offset~) =>
@@ -54,20 +55,12 @@ pub fn describe(error : Error) -> String {
 }
 
 ///|
-priv suberror InputError {
-  /// Frame, one-based channel and byte offset of a NaN or infinity.
-  InvalidSample(Int64, Int32, Int64)
-  /// Byte offset of the offending chunk or field.
-  Malformed(Int64, String)
-}
-
-///|
 fn audio_error(e : Error, path : String, segment : Int32) -> AudioError {
   match e {
-    InvalidSample(frame, channel, offset) =>
+    @pt.NonFinite(frame~, channel~, offset~) =>
       NonFinite(path~, segment~, frame~, channel~, offset~)
-    Malformed(pos, reason) =>
-      InvalidInput(path~, segment~, offset=Some(pos), reason~)
+    @pt.Malformed(offset~, reason~) =>
+      InvalidInput(path~, segment~, offset=Some(offset), reason~)
     _ => InvalidInput(path~, segment~, offset=None, reason=describe(e))
   }
 }

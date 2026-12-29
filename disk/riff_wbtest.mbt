@@ -149,3 +149,56 @@ async test "malformed RIFF reports the byte of the offending chunk" {
     }
   }
 }
+
+///|
+/// The header of a file written to a pipe, where the sizes stay unknown.
+fn open_sizes(chunks : Array[Bytes], pcm : Bytes, rf64~ : Bool) -> Bytes {
+  let b = Buffer()
+  b.write_bytesview(if rf64 { b"RF64" } else { b"RIFF" })
+  b.write_int_le(-1)
+  b.write_bytesview(b"WAVE")
+  if rf64 {
+    b.write_bytesview(chunk(b"ds64", Bytes::make(28, b'\x00')))
+  }
+  for c in chunks {
+    b.write_bytesview(c)
+  }
+  b.write_bytesview(b"data")
+  b.write_int_le(-1)
+  b.write_bytesview(pcm)
+  b.to_bytes()
+}
+
+///|
+async test "audio written to a pipe extends to the end of the file" {
+  let dir = @fs.tmpdir(prefix="riff")
+  defer @fs.remove(dir, recursive=true)
+  let path = dir + "/in.wav"
+  let list = chunk(b"LIST", b"INFOx")
+  // 201 frames of 24-bit mono give an odd length, which FFmpeg does not pad.
+  let fmt = format_chunk(0xfffe, 1, 24)
+  let pcm = Bytes::makei(603, i => (i * 89 % 251).to_byte())
+  @fs.write_binary(path, riff([fmt, list, chunk(b"data", pcm)]))
+  let expected = load_wav(path).encode()
+  for rf64 in [false, true] {
+    @fs.write_binary(path, open_sizes([fmt, list], pcm, rf64~))
+    assert_eq(load_wav(path).encode(), expected)
+    let dest = dir + "/index"
+    assert_eq(build_wav([path, path], dest), 402L)
+    @fs.remove(dest)
+    let start = if rf64 { 118L } else { 82L }
+    for
+      (pcm, text) in [
+        (pcm[:602].to_owned(), "inside a frame"),
+        (b"", "no audio frames"),
+      ] {
+      @fs.write_binary(path, open_sizes([fmt, list], pcm, rf64~))
+      let result = Ok(load_wav(path)) catch { e => Err(e) }
+      guard result is Err(InvalidInput(offset=Some(at), reason~, ..)) &&
+        at == start &&
+        reason.contains(text) else {
+        fail("expected \{text}")
+      }
+    }
+  }
+}

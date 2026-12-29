@@ -13,7 +13,7 @@ before it decodes the first frame.
 | Headers | Plain and extensible. Valid bits may be fewer than the container |
 | Channels and rate | 1–8 channels, any positive rate, same for all segments |
 | Chunks | One `fmt ` before one nonempty `data`, other chunks in any position |
-| RIFF size | Must equal the file length |
+| RIFF size | Must equal the file length, or be left open as described below |
 | RF64 | Leading `ds64` with the exact file size and up to 4096 table entries |
 
 - Integer samples are divided by 2^(bits - 1), so full scale is -1.
@@ -23,8 +23,11 @@ before it decodes the first frame.
   declared sample count shows that it is not audio.
 - A nonzero RF64 sample count must match the data. Zero means unspecified.
 - Metadata and speaker masks are skipped and not copied to the index.
-- Files written to a pipe often declare a wrong RIFF size. Rewrite them, for
-  example with `ffmpeg -i pipe.wav -c copy fixed.wav`.
+- FFmpeg cannot fill in the sizes of a file that it writes to a pipe. It leaves
+  RIFF and `data` at 0xFFFFFFFF, or all `ds64` fields at zero. The audio then
+  extends to the end of the file and must end with a complete frame.
+- Any other wrong size is an error. Programs that write one can often be repaired
+  with `ffmpeg -i broken.wav -c copy fixed.wav`.
 
 Compressed audio, 64-bit float, several `data` chunks, BW64 and Wave64 are not
 supported.

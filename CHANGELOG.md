@@ -11,6 +11,9 @@ Requires MoonBit 1.0.0-rc3.
   these files and accepted the same samples only as RF64.
 - Integer samples with fewer valid bits than their container, such as 24 in 32.
 - RF64 files from FFmpeg whose data length includes the final pad byte.
+- RIFF and RF64 files that FFmpeg writes to a pipe, where the sizes stay open.
+- `PeakIndex::from_wav` indexes a WAV file held in memory and `WavReader` decodes
+  one from byte ranges, so Wasm-GC and JS programs can read recordings too.
 - `load_wav`, `build` and `bbc` accept RF64.
 - BBC version 1 files, the default output of audiowaveform.
 - `peaks --help`, help for every command, `--version` and spelling suggestions.

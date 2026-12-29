@@ -31,8 +31,9 @@ moon run --deny-warn checks/encodings.mbtx
 ```
 
 FFmpeg creates 13671 frames in each of five encodings with 1, 2, 3 and 6
-channels, once as RIFF and once as RF64. The check compares every 64-frame
-column of all 40 files with FFmpeg's own decoding.
+channels, as RIFF and RF64, each with complete sizes and with the open sizes of
+a pipe. The check compares every 64-frame column of all 80 files with FFmpeg's
+own decoding.
 
 ## One recording beyond 4 GiB
 

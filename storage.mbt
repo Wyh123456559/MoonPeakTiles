@@ -29,17 +29,15 @@ pub fn PeakIndex::encode(self : PeakIndex) -> Bytes {
 
 ///|
 fn word(bytes : Bytes, offset : Int32) -> Int32 {
-  let mut v = 0
-  for i in 0..<4 {
-    v = v | (bytes[offset + i].to_int() << (8 * i))
-  }
-  v
+  bytes[offset].to_int() |
+  (bytes[offset + 1].to_int() << 8) |
+  (bytes[offset + 2].to_int() << 16) |
+  (bytes[offset + 3].to_int() << 24)
 }
 
 ///|
 fn sample(bytes : Bytes, offset : Int32) -> Double {
-  let lo = word(bytes, offset).reinterpret_as_uint().to_int64()
-  (lo | (word(bytes, offset + 4).to_int64() << 32)).reinterpret_as_double()
+  long(bytes, offset).reinterpret_as_double()
 }
 
 ///|

@@ -9,6 +9,12 @@ import {
 // Values
 
 // Errors
+#derive(@debug.Debug)
+pub suberror WavError {
+  NonFinite(frame~ : Int64, channel~ : Int32, offset~ : Int64)
+  Malformed(offset~ : Int64, reason~ : String)
+}
+pub impl Show for WavError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
@@ -109,8 +115,22 @@ pub struct PeakIndex {
   // private fields
 }
 pub fn PeakIndex::encode(Self) -> Bytes
+pub fn PeakIndex::from_wav(Bytes) -> Self raise
 pub fn PeakIndex::open(Bytes) -> Self raise
 pub fn PeakIndex::query(Self, Int32, Int32, Int32) -> Array[Column] raise
+
+#derive(Eq, @debug.Debug)
+pub struct WavInfo {
+  rate : Int32
+  channels : Int32
+  frames : Int64
+}
+
+type WavReader
+pub fn WavReader::feed(Self, Bytes) -> Array[Double] raise WavError
+pub fn WavReader::info(Self) -> WavInfo?
+pub fn WavReader::new(Int64) -> Self raise WavError
+pub fn WavReader::wants(Self) -> (Int64, Int32)?
 
 pub struct Waveform {
   rate : Int32

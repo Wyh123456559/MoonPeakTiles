@@ -57,6 +57,7 @@ fn compare(raw : Bytes, columns : Json, channels : Int32) -> Int32 raise {
 ///|
 /// FFmpeg writes plain headers for 8 and 16-bit stereo and extensible headers
 /// for wider integers or more channels. The RF64 file copies the same samples.
+/// Files that FFmpeg cannot seek in, such as pipes, leave their sizes open.
 /// The odd frame count needs a pad byte for odd frame sizes.
 async fn main {
   let dir = @fs.tmpdir(prefix="encodings")
@@ -74,16 +75,18 @@ async fn main {
       let source = "aevalsrc=\{tones}:s=44100:d=0.31"
       let riff = base + "-riff.wav"
       let rf64 = base + "-rf64.wav"
+      let open_riff = base + "-open-riff.wav"
+      let open_rf64 = base + "-open-rf64.wav"
       let quiet = ["-v", "error"]
       run("ffmpeg", [..quiet, "-f", "lavfi", "-i", source, "-c:a", codec, riff])
-      run(
-        "ffmpeg",
-        [..quiet, "-i", riff, "-c", "copy", "-rf64", "always", rf64],
-      )
+      let copy = [..quiet, "-i", riff, "-c", "copy"]
+      run("ffmpeg", [..copy, "-rf64", "always", rf64])
+      run("ffmpeg", [..copy, "-seekable", "0", open_riff])
+      run("ffmpeg", [..copy, "-rf64", "always", "-seekable", "0", open_rf64])
       run("ffmpeg", [..quiet, "-i", riff, "-f", "f64le", base + ".raw"])
       let raw = @fs.read_binary(base + ".raw")
       let width = (raw.length() / 8 / channels + 63) / 64
-      for wav in [riff, rf64] {
+      for wav in [riff, rf64, open_riff, open_rf64] {
         let index = wav + ".mpt2"
         let json = wav + ".json"
         run("moonrun", [cli, "--", "stream", index, wav])
@@ -100,7 +103,7 @@ async fn main {
         let frames = compare(raw, @json.parse(@fs.read_text(json)), channels)
         guard frames == 13671 else { fail("expected an odd frame count") }
       }
-      println("\{codec}, \{channels} channels: RIFF and RF64 match FFmpeg")
+      println("\{codec}, \{channels} channels: RIFF and RF64 match FFmpeg, also with open sizes")
     }
   }
 }
