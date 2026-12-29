@@ -18,21 +18,24 @@ pub struct PauseReport {
 }
 
 ///|
-/// Estimate quiet intervals from the loudest channel per block.
+/// Estimate quiet intervals from the loudest channel per block. More than `limit`
+/// pauses are an error instead of a shortened report.
 /// Example: e.pauses(22050L, gap=1024L) at 44100 Hz.
 pub fn EnergyIndex::pauses(
   self : EnergyIndex,
   minimum : Int64,
   gap~ : Int64 = 0L,
   ceiling~ : Double = 0.02,
+  limit~ : Int32 = 65536,
 ) -> PauseReport raise {
   guard minimum > 0L &&
     gap >= 0L &&
     ceiling.is_finite() &&
     ceiling > 0.0 &&
-    ceiling <= 1.0 else {
+    ceiling <= 1.0 &&
+    limit > 0 else {
     fail(
-      "expected positive minimum, nonnegative bridge gap and ceiling in (0,1]",
+      "expected positive minimum and result limit, nonnegative bridge gap and ceiling in (0,1]",
     )
   }
   let bins = self.levels[0]
@@ -67,10 +70,9 @@ pub fn EnergyIndex::pauses(
       start = -1L
     }
   }
-  {
-    noise_rms: noise,
-    enter,
-    leave,
-    pauses: spans.filter(p => p.end - p.start >= minimum),
+  let pauses = spans.filter(p => p.end - p.start >= minimum)
+  guard pauses.length() <= limit else {
+    fail("too many pauses, increase minimum duration or result limit")
   }
+  { noise_rms: noise, enter, leave, pauses, }
 }
