@@ -1,0 +1,75 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+fn replace(text : String, old : String, new : String) -> String raise {
+  guard text.split(old).to_array().length() == 2 else {
+    fail("expected \{old} exactly once in the page")
+  }
+  text.replace(old~, new~)
+}
+
+///|
+/// Write the published form of the waveform inspector to a new directory and
+/// run its MoonBit module in Node.js. Indexing the sample in the ranges that
+/// the module asks for must give the same BBC file as the command line.
+async fn main {
+  guard @env.args()[1:] is [site] else {
+    fail("pass a new directory for the site")
+  }
+  let release = "_build/js/release/build/examples/viewer/viewer.js"
+  let cli = "_build/wasm/release/build/cmd/peaks/peaks.wasm"
+  let build = ["--release", "--deny-warn"]
+  let _ = @process.run(
+    "moon",
+    ["build", "examples/viewer", "--target", "js", ..build],
+  )
+  let _ = @process.run(
+    "moon",
+    ["build", "cmd/peaks", "--target", "wasm", ..build],
+  )
+  @fs.mkdir(site)
+  let page = @fs.read_text("examples/viewer/index.html")
+  let page = replace(page, "'../piano.wav'", "'piano.wav'")
+  let page = replace(page, "../../" + release, "viewer.js")
+  @fs.write_text(site + "/index.html", page)
+  @fs.write_binary(site + "/viewer.js", @fs.read_binary(release))
+  @fs.write_binary(site + "/piano.wav", @fs.read_binary("examples/piano.wav"))
+  let dir = @fs.tmpdir(prefix="site")
+  defer @fs.remove(dir, recursive=true)
+  let expected = dir + "/piano.dat"
+  let _ = @process.run("moonrun", [
+    cli, "--", "bbc", "examples/piano.wav", "16", expected,
+  ])
+  let script =
+    #|const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+    #|const [site, expected] = process.argv.slice(1);
+    #|let core;
+    #|global.window = { mount: api => { core = api } };
+    #|require(path.resolve(site, 'viewer.js'));
+    #|const file = new Uint8Array(fs.readFileSync(path.join(site, 'piano.wav')));
+    #|assert.equal(core.begin(file.length), '');
+    #|for (let next; next = core.wants();) {
+    #|  const [at, n] = next.split(',').map(Number);
+    #|  assert.equal(core.feed(file.subarray(at, at + n)), '');
+    #|}
+    #|const facts = JSON.parse(core.finish());
+    #|assert.deepEqual([facts.rate, facts.channels, facts.frames, facts.bins], [44100, 2, 705600, 11025]);
+    #|assert.equal(core.plot(0, facts.bins, 1, 1000).split('M').length, 1001);
+    #|const levels = JSON.parse(core.levels(0, facts.bins));
+    #|assert.deepEqual([levels.start, levels.end, levels.channels.length], [0, 705600, 2]);
+    #|const reference = fs.readFileSync(expected);
+    #|assert.ok(reference.equals(core.toDat()), 'browser and command line differ');
+    #|assert.deepEqual(JSON.parse(core.openDat(new Uint8Array(reference))).bins, 11025);
+    #|assert.match(core.begin(3), /^!byte 0: too short/);
+    #|assert.match(core.openJson('{}'), /^!BBC missing field version$/);
+    #|const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+    #|new Function(page.match(/<script>([^]*?)<\/script>/)[1]);
+  let _ = @process.run("node", ["-e", script, site, expected])
+  println("\{site}: the page module matches the command line")
+}

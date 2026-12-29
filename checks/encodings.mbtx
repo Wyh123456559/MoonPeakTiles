@@ -103,7 +103,9 @@ async fn main {
         let frames = compare(raw, @json.parse(@fs.read_text(json)), channels)
         guard frames == 13671 else { fail("expected an odd frame count") }
       }
-      println("\{codec}, \{channels} channels: RIFF and RF64 match FFmpeg, also with open sizes")
+      println(
+        "\{codec}, \{channels} channels: RIFF and RF64 match FFmpeg, also with open sizes",
+      )
     }
   }
 }

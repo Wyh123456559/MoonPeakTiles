@@ -1,88 +1,345 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Open a WAV recording in the browser, zoom into its exact peaks, measure levels and export BBC waveform data.">
 <title>MoonPeakTiles · Waveform inspector</title>
 <style>
-body{font:16px/1.6 system-ui;background:#edf3f5;color:#183245;max-width:1080px;margin:5vw auto;padding:0 5%}
-header,nav,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header,footer{justify-content:space-between}
-small{font:bold 12px monospace;letter-spacing:.14em;color:#006761}h1{margin:0;font-size:clamp(26px,4vw,42px);letter-spacing:-.045em}
-button,select,label{font:14px system-ui;padding:10px 14px;color:inherit;border:1px solid #bacbd2;border-radius:8px;background:white;cursor:pointer}
-label{background:#076560;color:white}button:hover{background:#cef5e8}nav{margin:24px 0 14px}
-#plot{background:#102635;border-radius:12px;overflow:hidden;position:relative;touch-action:none;cursor:crosshair;user-select:none}
-svg{display:block;width:100%;height:168px;border-bottom:1px solid #284351}#plot span{position:absolute;left:12px;margin-top:10px;color:white;font:12px monospace}
+:root{--ink:#183245;--soft:#4b6475;--line:#c3d1d8;--teal:#076560;--deck:#102635}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:16px/1.55 system-ui,sans-serif;background:#edf3f5;color:var(--ink);max-width:1120px;margin:0 auto;padding:40px 24px 64px}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.15;letter-spacing:-.03em}
+header p{margin:8px 0 0;max-width:56ch;color:var(--soft)}
+h2{font-size:18px;margin:0 0 10px}
+button,select,.file{font:500 14px/1 system-ui,sans-serif;padding:11px 14px;color:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--teal)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid #ffc76f;outline-offset:2px}
+.file{background:var(--teal);border-color:var(--teal);color:#fff;display:inline-block}
+.file:hover{background:#054d49}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#info{margin:24px 0 12px;font-weight:600;overflow-wrap:anywhere}
+#error{color:#a62626;margin:0 0 12px;font-weight:600}
+#error:empty{display:none}
+progress{width:100%;height:6px;accent-color:var(--teal);display:block;margin:0 0 12px}
+#plot{background:var(--deck);border-radius:12px;overflow:hidden;position:relative;touch-action:pan-y;cursor:crosshair;user-select:none;margin-top:12px;min-height:180px}
+#plot svg{display:block;width:100%;height:150px;border-bottom:1px solid #284351}
+#plot svg:last-of-type{border:0}
+#plot span{position:absolute;left:12px;margin-top:8px;color:#dbe8ee;font:12px ui-monospace,monospace}
 #mark{position:absolute;inset-block:0;border-inline:2px solid #ffc76f;background:#ffc76f38;pointer-events:none}
-footer{font:14px monospace;margin:12px 0}#range{width:100%;accent-color:#006761}output{display:block;font-weight:600}p{color:#475f70}#error{color:#a62626}
+#head{position:absolute;inset-block:0;width:2px;background:#fff;pointer-events:none}
+.drop #plot{outline:3px dashed #ffc76f;outline-offset:-10px}
+.times{display:flex;justify-content:space-between;font:13px ui-monospace,monospace;color:var(--soft);margin:8px 0 2px}
+#range{width:100%;accent-color:var(--teal)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:20px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+section p{color:var(--soft);margin:0 0 10px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 0 6px 12px;border-top:1px solid #e3ebef;font-size:15px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{color:var(--soft);font-weight:500;font-size:13px;border:0}
+ul{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+li button{font:13px/1 ui-monospace,monospace;padding:8px 10px}
+footer{margin-top:28px;color:var(--soft);font-size:14px}
+a{color:var(--teal)}
 </style>
-<header><div><small>MOONPEAKTILES / LOCAL</small><h1>Waveform inspector</h1></div>
-<label>Open BBC JSON<input hidden type="file" id="file" accept=".json"></label></header>
-<p id="info">Choose a BBC waveform in JSON. Files stay on this device.</p>
-<nav><button id="minus">− Zoom</button><button id="plus">+ Zoom</button><button id="reset">Fit all</button>
-<select id="channel" aria-label="Channel"><option>All channels</option></select>
-<button id="mode">Drag to select</button><button id="next">Next hot peak</button></nav>
-<div id="plot"></div><footer><span id="left"></span><span id="right"></span></footer>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Waveform inspector</h1>
+    <p>Open a WAV recording to zoom, measure and play it. The file is decoded and indexed
+    in this page by <a href="https://github.com/Wyh123456559/MoonPeakTiles">MoonPeakTiles</a> and is not uploaded.</p>
+  </div>
+  <div class="row">
+    <label class="file">Open a file<input type="file" id="file" accept=".wav,.wave,.rf64,.json,.dat,audio/wav"></label>
+    <button id="sample">Piano sample</button>
+  </div>
+</header>
+
+<p id="info" role="status">Open a WAV file, or BBC audiowaveform data as .dat or .json. You can also drop it on this page.</p>
+<p id="error" role="alert"></p>
+<progress id="progress" max="1" value="0" hidden></progress>
+
+<div class="row">
+  <button id="play" disabled>Play</button>
+  <button id="minus" aria-label="Zoom out">− Zoom</button>
+  <button id="plus" aria-label="Zoom in">+ Zoom</button>
+  <button id="reset">Fit all</button>
+  <select id="channel" aria-label="Channel"><option>All channels</option></select>
+  <button id="mode" aria-pressed="false">Drag to pan</button>
+</div>
+<div id="plot"></div>
+<div class="times"><span id="left"></span><span id="right"></span></div>
 <input id="range" type="range" min="0" max="0" value="0" aria-label="Timeline">
-<output id="selection"></output><p id="error" role="alert"></p>
-<p>Drag to select a region. Toggle drag mode to pan or use the slider. Scroll to zoom.
-Hot peaks reach either signed integer limit. Times follow the pixel grid, including the final pixel.</p>
+
+<div class="panels">
+  <section>
+    <h2 id="scope">Levels</h2>
+    <p id="span">Drag across the waveform to measure a part of it.</p>
+    <table id="levels" hidden>
+      <thead><tr><th scope="col">Channel</th><th scope="col">Peak dBFS</th><th scope="col">RMS dBFS</th><th scope="col">Crest</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Find</h2>
+    <p id="clips-note">Full-scale runs and pauses are listed here.</p>
+    <ul id="clips"></ul>
+    <p id="pauses-note"></p>
+    <ul id="pauses"></ul>
+  </section>
+  <section>
+    <h2>Export</h2>
+    <p>The data files use the BBC audiowaveform format. The SVG shows the visible part.</p>
+    <div class="row">
+      <button id="dat" disabled>BBC .dat</button>
+      <button id="json" disabled>BBC .json</button>
+      <button id="svg" disabled>SVG</button>
+    </div>
+  </section>
+</div>
+<footer>Scroll over the waveform to zoom. Bounds follow bins of 64 frames, or the pixels of a BBC file.</footer>
+<audio id="audio" preload="auto"></audio>
+
 <script>
-window.mount=(load,plot)=>{
- const el=id=>document.getElementById(id),box=el('plot'),slider=el('range'),chan=el('channel')
- let total=0,count,rate,step,a=0,size,sel=null,drag=null,pan=false,hot=[],cursor=-1
- const time=x=>(x*step/rate).toFixed(4)+' s'
- const pos=e=>Math.max(0,Math.min(1,(e.clientX-box.getBoundingClientRect().left)/box.clientWidth))
- function mark(){
-   el('mark')?.remove()
-   if(!sel){el('selection').textContent='No selection';return}
-   el('selection').textContent=time(sel[0])+' – '+time(sel[1])+' / '+time(sel[1]-sel[0])
-   let x=Math.max(a,sel[0]),y=Math.min(a+size,sel[1])
-   if(x<y){let m=document.createElement('div');m.id='mark';m.style.left=100*(x-a)/size+'%';m.style.width=100*(y-x)/size+'%';box.append(m)}
- }
- function render(){
-   if(!total)return
-   a=Math.max(0,Math.min(total-size,Math.round(a)))
-   slider.max=total-size;slider.value=a
-   el('left').textContent=time(a);el('right').textContent=time(a+size)
-   let n=Math.min(size,1500),html=''
-   for(let c=0;c<count;c++)if(!chan.selectedIndex||chan.selectedIndex===c+1){
-     html+='<span>CH '+(c+1)+'</span><svg viewBox="0 0 '+n+' 200" preserveAspectRatio="none"><path stroke="#385568" d="M0 100H'+n+'"/><path stroke="'+(c%2?'#9abaff':'#55dfbf')+'" stroke-linecap="round" d="'+plot(a,a+size,c,n)+'"/></svg>'
-   }
-   box.innerHTML=html;mark()
- }
- function zoom(f,x=.5){if(!total)return;let old=size;size=Math.max(1,Math.min(total,Math.round(size*f)));a+=(old-size)*x;render()}
- function open(text,name){
-   const j=JSON.parse(text),meta=load(text)
-   if(!meta)throw Error('Expected a valid BBC audiowaveform JSON file')
-   ;[total,count,rate,step]=meta.split(',').map(Number)
-   chan.length=1;chan.selectedIndex=0
-   for(let c=1;c<=count;c++)chan.add(new Option('Channel '+c))
-   hot=[];cursor=-1
-   let bound=2**(j.bits-1)
-   for(let i=0;i<j.data.length;i+=2)if(j.data[i]===-bound||j.data[i+1]===bound-1)hot.push(i/2)
-   el('info').textContent=name+' · '+rate+' Hz · '+count+' channels · '+total+' pixels · '+step+' frames/pixel'
-   el('error').textContent='';size=total;a=0;sel=null;render()
- }
- el('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>40000000)throw Error('File exceeds 40 MB');open(await f.text(),f.name)}catch(err){el('error').textContent=err.message}finally{e.target.value=''}}
- el('plus').onclick=()=>zoom(.5);el('minus').onclick=()=>zoom(2)
- el('reset').onclick=()=>{size=total;a=0;sel=null;render()}
- chan.onchange=()=>{cursor=-1;render()}
- slider.oninput=()=>{a=+slider.value;render()}
- el('mode').onclick=()=>{pan=!pan;el('mode').textContent=pan?'Drag to pan':'Drag to select';box.style.cursor=pan?'grab':'crosshair'}
- box.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.5:2,pos(e))}
- box.onpointerdown=e=>{if(!total)return;box.setPointerCapture(e.pointerId);drag=[pos(e),a]}
- box.onpointermove=e=>{if(!drag)return;let x=pos(e);if(pan){a=drag[1]+(drag[0]-x)*size;render()}else{
-   let l=a+Math.min(size-1,Math.floor(Math.min(x,drag[0])*size))
-   sel=[l,Math.max(l+1,a+Math.ceil(Math.max(x,drag[0])*size))];mark()}}
- box.onpointerup=box.onpointercancel=()=>{drag=null}
- el('next').onclick=()=>{
-   for(let i=0;i<hot.length;i++){
-     cursor=(cursor+1)%hot.length;let id=hot[cursor],ch=id%count+1
-     if(chan.selectedIndex&&chan.selectedIndex!==ch)continue
-     let x=Math.floor(id/count);sel=[x,x+1];size=Math.min(total,128);a=x-size/2;render()
-     el('selection').textContent+=' · CH '+ch;return
-   }
-   el('error').textContent='No full-scale pixels on the selected channels'
- }
- if(window.demo)open(JSON.stringify(window.demo),'Piano')
+// Paths differ between the repository and the published page, see checks/site.mbtx.
+const SAMPLE = '../piano.wav'
+
+window.mount = core => {
+  const el = id => document.getElementById(id)
+  const box = el('plot'), slider = el('range'), chan = el('channel'), audio = el('audio')
+  // Bins: a is the first visible one, size the number of visible ones.
+  let meta = null, a = 0, size = 0, sel = null, drag = null, pan = false, name = '', busy = 0, stop = 0
+
+  const check = text => { if (text[0] === '!') throw Error(text.slice(1)); return text }
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
+  const seconds = bin => Math.min(bin * meta.step, meta.frames ?? Infinity) / meta.rate
+  const clock = s => { const m = Math.floor(s / 60); return m + ':' + (s - 60 * m).toFixed(3).padStart(6, '0') }
+  const at = e => { const r = box.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) }
+
+  function overlay(id, from, to) {
+    el(id)?.remove()
+    if (to < a || from > a + size) return
+    const m = document.createElement('div'), x = Math.max(a, from)
+    m.id = id
+    m.style.left = 100 * (x - a) / size + '%'
+    if (id === 'mark') m.style.width = 100 * (Math.min(a + size, to) - x) / size + '%'
+    box.append(m)
+  }
+  function lanes(width) {
+    const out = []
+    for (let c = 0; c < meta.channels; c++)
+      if (!chan.selectedIndex || chan.selectedIndex === c + 1)
+        out.push([c, check(core.plot(a, a + size, c, width))])
+    return out
+  }
+  function render() {
+    if (!meta) return
+    a = clamp(Math.round(a), 0, meta.bins - size)
+    slider.max = meta.bins - size
+    slider.value = a
+    el('left').textContent = clock(seconds(a))
+    el('right').textContent = clock(seconds(a + size))
+    const n = Math.min(size, 1500)
+    box.innerHTML = lanes(n).map(([c, d]) =>
+      `<span>CH ${c + 1}</span><svg viewBox="0 0 ${n} 200" preserveAspectRatio="none"><path stroke="#385568" d="M0 100H${n}"/>` +
+      `<path stroke="${c % 2 ? '#9abaff' : '#55dfbf'}" stroke-linecap="round" d="${d}"/></svg>`).join('')
+    if (sel) overlay('mark', ...sel)
+    if (!audio.paused) follow()
+  }
+  function measure() {
+    const [x, y] = sel ?? [0, meta.bins]
+    el('scope').textContent = sel ? 'Selection' : 'Whole recording'
+    const data = JSON.parse(check(core.levels(x, y)))
+    el('levels').hidden = !data
+    el('span').textContent = data
+      ? `${clock(data.start / meta.rate)} to ${clock(data.end / meta.rate)}, ${((data.end - data.start) / meta.rate).toFixed(3)} s`
+      : `${clock(seconds(x))} to ${clock(seconds(y))}. BBC files store no levels.`
+    const db = v => v === null ? '−∞' : v.toFixed(2).replace('-', '−')
+    el('levels').tBodies[0].replaceChildren(...(data?.channels ?? []).map((s, i) => {
+      const row = document.createElement('tr')
+      for (const text of [i + 1, db(s.peak_dbfs), db(s.rms_dbfs), s.crest === null ? '–' : s.crest.toFixed(2)])
+        row.insertCell().textContent = text
+      return row
+    }))
+  }
+  function select(range) { sel = range; el('mark')?.remove(); if (sel) overlay('mark', ...sel); measure() }
+  function zoom(factor, x = .5) {
+    if (!meta) return
+    const old = size
+    size = clamp(Math.round(size * factor), 1, meta.bins)
+    a += (old - size) * x
+    render()
+  }
+  function list(id, items, none, some, label) {
+    el(id + '-note').textContent = items === null ? 'More than 1000 full-scale runs.' : items.length ? some(items.length) : none
+    el(id).replaceChildren(...(items ?? []).map(item => {
+      const li = document.createElement('li'), b = document.createElement('button')
+      const [from, to] = item.slice(-2)
+      b.textContent = label(item, from / meta.rate, (to - from) / meta.rate)
+      b.onclick = () => {
+        const x = Math.floor(from / meta.step), y = Math.min(meta.bins, Math.ceil(to / meta.step))
+        size = clamp((y - x) * 4, Math.min(64, meta.bins), meta.bins)
+        a = (x + y - size) / 2
+        render()
+        select([x, y])
+      }
+      li.append(b)
+      return li
+    }))
+  }
+  function show(facts, file, title, note) {
+    meta = JSON.parse(facts)
+    name = title.replace(/\.[^.]*$/, '')
+    size = meta.bins; a = 0; sel = null
+    chan.length = 1
+    for (let c = 1; c <= meta.channels; c++) chan.add(new Option('Channel ' + c))
+    el('info').textContent = `${title} · ${clock(seconds(meta.bins))} · ${meta.rate} Hz · ${meta.channels} ${meta.channels > 1 ? 'channels' : 'channel'}${note}`
+    const many = (n, one) => n === 1 ? '1 ' + one : n + ' ' + one + 's'
+    const bbc = meta.frames === null
+    list('clips', meta.clips, 'No full-scale samples.', n => many(n, bbc ? 'full-scale pixel' : 'full-scale run'),
+      ([c], t) => `CH ${c} ${clock(t)}`)
+    if (bbc) { el('pauses').replaceChildren(); el('pauses-note').textContent = '' }
+    else list('pauses', meta.pauses, 'No pauses of 0.3 s or more.', n => many(n, 'pause'), (_, t, d) => `${clock(t)} ${d.toFixed(2)} s`)
+    for (const id of ['dat', 'json', 'svg']) el(id).disabled = false
+    if (audio.src) URL.revokeObjectURL(audio.src)
+    el('play').disabled = true
+    if (bbc) { audio.removeAttribute('src'); audio.load() } else audio.src = URL.createObjectURL(file)
+    render()
+    measure()
+  }
+
+  // Slices keep only 4 MiB of the file in memory at a time.
+  async function decode(file, turn) {
+    const began = performance.now()
+    check(core.begin(file.size))
+    let from = 0, part = new Uint8Array(0), shown = began
+    for (let next; next = core.wants();) {
+      const [offset, length] = next.split(',').map(Number)
+      if (offset < from || offset + length > from + part.length) {
+        part = new Uint8Array(await file.slice(offset, offset + Math.max(length, 1 << 22)).arrayBuffer())
+        from = offset
+        if (turn !== busy) return null
+      }
+      check(core.feed(part.subarray(offset - from, offset - from + length)))
+      if (performance.now() - shown > 60) {
+        el('progress').value = offset / file.size
+        await new Promise(done => setTimeout(done))
+        if (turn !== busy) return null
+        shown = performance.now()
+      }
+    }
+    const facts = check(core.finish())
+    return [facts, ` · indexed in ${Math.max(1, Math.round(performance.now() - began))} ms`]
+  }
+  async function open(file) {
+    const turn = ++busy
+    audio.pause()
+    el('error').textContent = ''
+    el('progress').value = 0
+    el('progress').hidden = false
+    try {
+      const kind = file.name.toLowerCase().match(/\.(json|dat)$/)?.[1]
+      if (kind && file.size > 40000000) throw Error('BBC files are limited to 40 MB')
+      if (kind === 'json') show(check(core.openJson(await file.text())), file, file.name, '')
+      else if (kind === 'dat') show(check(core.openDat(new Uint8Array(await file.arrayBuffer()))), file, file.name, '')
+      else {
+        const done = await decode(file, turn)
+        if (done) show(done[0], file, file.name, done[1])
+      }
+    } catch (e) {
+      if (turn === busy) el('error').textContent = `${file.name}: ${e.message}`
+    } finally {
+      if (turn === busy) el('progress').hidden = true
+    }
+  }
+  async function sample() {
+    try {
+      const answer = await fetch(SAMPLE)
+      if (!answer.ok) throw Error()
+      await open(new File([await answer.blob()], 'piano.wav'))
+    } catch {
+      el('error').textContent = 'The sample needs a web server. Open examples/piano.wav from the repository instead.'
+    }
+  }
+  function save(data, type, suffix) {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([data], { type }))
+    link.download = name + suffix
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  const attempt = action => { try { el('error').textContent = ''; action() } catch (e) { el('error').textContent = e.message } }
+
+  function follow() {
+    const bin = audio.currentTime * meta.rate / meta.step
+    overlay('head', bin, bin)
+  }
+  function tick() {
+    if (audio.paused) return
+    if (stop && audio.currentTime >= stop) { audio.pause(); return }
+    follow()
+    requestAnimationFrame(tick)
+  }
+  audio.oncanplay = () => { el('play').disabled = false; el('play').title = '' }
+  audio.onerror = () => { el('play').disabled = true; el('play').title = 'This browser cannot play the file' }
+  audio.onplay = () => { el('play').textContent = 'Pause'; tick() }
+  audio.onpause = audio.onended = () => { el('play').textContent = 'Play'; el('head')?.remove() }
+  el('play').onclick = () => {
+    if (!audio.paused) { audio.pause(); return }
+    const [from, to] = sel ?? [a, meta.bins]
+    audio.currentTime = seconds(from)
+    stop = sel ? seconds(to) : 0
+    audio.play().catch(e => { el('error').textContent = e.message })
+  }
+
+  el('file').onchange = e => { const f = e.target.files[0]; if (f) open(f); e.target.value = '' }
+  el('sample').onclick = sample
+  el('plus').onclick = () => zoom(.5)
+  el('minus').onclick = () => zoom(2)
+  el('reset').onclick = () => { if (!meta) return; size = meta.bins; a = 0; render(); select(null) }
+  el('mode').onclick = () => { pan = !pan; el('mode').setAttribute('aria-pressed', pan); el('mode').textContent = pan ? 'Drag to select' : 'Drag to pan'; box.style.cursor = pan ? 'grab' : 'crosshair' }
+  chan.onchange = render
+  slider.oninput = () => { a = +slider.value; render() }
+  el('dat').onclick = () => attempt(() => {
+    const bytes = core.toDat()
+    if (!bytes.length) throw Error('BBC data needs samples within [-1,1] and at most 2000000 values')
+    save(bytes, 'application/octet-stream', '.dat')
+  })
+  el('json').onclick = () => attempt(() => save(check(core.toJson()), 'application/json', '.json'))
+  el('svg').onclick = () => attempt(() => {
+    const n = Math.min(size, 1500), rows = lanes(n)
+    save(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${200 * rows.length}"><rect width="100%" height="100%" fill="#102635"/>` +
+      rows.map(([c, d], i) => `<path transform="translate(0 ${200 * i})" stroke="${c % 2 ? '#9abaff' : '#55dfbf'}" stroke-linecap="round" d="${d}"/>`).join('') + '</svg>',
+      'image/svg+xml', '.svg')
+  })
+
+  box.addEventListener('wheel', e => { if (!meta) return; e.preventDefault(); zoom(e.deltaY < 0 ? .5 : 2, at(e)) }, { passive: false })
+  box.onpointerdown = e => { if (!meta) return; box.setPointerCapture(e.pointerId); drag = [at(e), a, false] }
+  box.onpointermove = e => {
+    if (!drag) return
+    const x = at(e)
+    if (pan) { a = drag[1] + (drag[0] - x) * size; render(); return }
+    if (!drag[2] && Math.abs(x - drag[0]) * box.clientWidth < 4) return
+    drag[2] = true
+    const from = a + Math.min(size - 1, Math.floor(Math.min(x, drag[0]) * size))
+    select([from, Math.max(from + 1, a + Math.ceil(Math.max(x, drag[0]) * size))])
+  }
+  box.onpointerup = () => { if (drag && !drag[2] && !pan && sel) select(null); drag = null }
+  box.onpointercancel = () => { drag = null }
+
+  addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop') })
+  addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) open(f) })
+
+  if (location.protocol.startsWith('http')) sample()
 }
 </script>
-<script src="../../_build/js/debug/build/examples/viewer/viewer.js"></script>
+<script src="../../_build/js/release/build/examples/viewer/viewer.js"></script>
+</body>
 </html>

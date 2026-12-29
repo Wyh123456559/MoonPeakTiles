@@ -1,6 +1,7 @@
 _build/
 .mooncakes/
 moon.lock
+/_site/
 # Files written by the documented commands
 *.mpt
 *.mpt2
