@@ -115,6 +115,8 @@ window.mount = core => {
   const box = el('plot'), slider = el('range'), chan = el('channel'), audio = el('audio')
   // Bins: a is the first visible one, size the number of visible ones.
   let meta = null, a = 0, size = 0, sel = null, drag = null, pan = false, name = '', busy = 0, stop = 0
+  // Last text about what the page shows, restored when a file cannot be opened.
+  let settled = el('info').textContent
 
   const check = text => { if (text[0] === '!') throw Error(text.slice(1)); return text }
   const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
@@ -199,7 +201,7 @@ window.mount = core => {
     size = meta.bins; a = 0; sel = null
     chan.length = 1
     for (let c = 1; c <= meta.channels; c++) chan.add(new Option('Channel ' + c))
-    el('info').textContent = `${title} · ${clock(seconds(meta.bins))} · ${meta.rate} Hz · ${meta.channels} ${meta.channels > 1 ? 'channels' : 'channel'}${note}`
+    settled = el('info').textContent = `${title} · ${clock(seconds(meta.bins))} · ${meta.rate} Hz · ${meta.channels} ${meta.channels > 1 ? 'channels' : 'channel'}${note}`
     const many = (n, one) => n === 1 ? '1 ' + one : n + ' ' + one + 's'
     const bbc = meta.frames === null
     list('clips', meta.clips, 'No full-scale samples.', n => many(n, bbc ? 'full-scale pixel' : 'full-scale run'),
@@ -237,35 +239,59 @@ window.mount = core => {
     const facts = check(core.finish())
     return [facts, ` · indexed in ${Math.max(1, Math.round(performance.now() - began))} ms`]
   }
-  async function open(file) {
-    const turn = ++busy
+  // A later request cancels the earlier one, which then finds another number.
+  function start(text) {
     audio.pause()
     el('error').textContent = ''
+    el('info').textContent = text
     el('progress').value = 0
     el('progress').hidden = false
+    return ++busy
+  }
+  function fail(turn, text) {
+    if (turn !== busy) return
+    el('error').textContent = text
+    el('info').textContent = settled
+    el('progress').hidden = true
+  }
+  async function open(file) {
+    const turn = start(`Reading ${file.name}…`)
     try {
       const kind = file.name.toLowerCase().match(/\.(json|dat)$/)?.[1]
       if (kind && file.size > 40000000) throw Error('BBC files are limited to 40 MB')
-      if (kind === 'json') show(check(core.openJson(await file.text())), file, file.name, '')
-      else if (kind === 'dat') show(check(core.openDat(new Uint8Array(await file.arrayBuffer()))), file, file.name, '')
-      else {
+      if (kind) {
+        const data = await (kind === 'json' ? file.text() : file.arrayBuffer())
+        if (turn !== busy) return
+        show(check(kind === 'json' ? core.openJson(data) : core.openDat(new Uint8Array(data))), file, file.name, '')
+      } else {
         const done = await decode(file, turn)
-        if (done) show(done[0], file, file.name, done[1])
+        if (!done) return
+        show(done[0], file, file.name, done[1])
       }
+      el('progress').hidden = true
     } catch (e) {
-      if (turn === busy) el('error').textContent = `${file.name}: ${e.message}`
-    } finally {
-      if (turn === busy) el('progress').hidden = true
+      fail(turn, `${file.name}: ${e.message}`)
     }
   }
   async function sample() {
+    const turn = start('Loading the piano sample…'), parts = []
     try {
       const answer = await fetch(SAMPLE)
       if (!answer.ok) throw Error()
-      await open(new File([await answer.blob()], 'piano.wav'))
+      const total = +answer.headers.get('content-length'), stream = answer.body.getReader()
+      for (let got = 0, next; !(next = await stream.read()).done;) {
+        if (turn !== busy) { stream.cancel(); return }
+        parts.push(next.value)
+        got += next.value.length
+        if (total) el('progress').value = Math.min(1, got / total)
+      }
     } catch {
-      el('error').textContent = 'The sample needs a web server. Open examples/piano.wav from the repository instead.'
+      fail(turn, location.protocol === 'file:'
+        ? 'The sample needs a web server. Open examples/piano.wav from the repository instead.'
+        : 'The sample could not be loaded. Open a file of your own or try again.')
+      return
     }
+    if (turn === busy) await open(new File(parts, 'piano.wav'))
   }
   function save(data, type, suffix) {
     const link = document.createElement('a')
