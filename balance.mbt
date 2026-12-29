@@ -1,4 +1,8 @@
 ///|
+/// Comparison of two channels, numbered from one. `difference_db` is the RMS
+/// level of the first minus the second and None if either is silent. A constant
+/// channel has no `correlation`. At -0.9 or below, `inversion_risk` warns that
+/// the channels may cancel in a mono mix.
 #derive(Debug, Eq)
 pub struct Balance {
   first : Int32
@@ -28,6 +32,7 @@ pub impl ToJson for Balance with fn to_json(self) {
 }
 
 ///|
+/// Running comparison of two channels of an interleaved recording.
 struct PairMeter {
   channels : Int32
   first : Int32

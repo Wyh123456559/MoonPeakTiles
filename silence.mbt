@@ -1,4 +1,5 @@
 ///|
+/// Quiet frames [start,end), aligned to the blocks of the energy index.
 #derive(Debug, Eq, ToJson)
 pub struct Pause {
   start : Int64
@@ -6,6 +7,8 @@ pub struct Pause {
 }
 
 ///|
+/// Pauses and the RMS levels behind them. A pause begins at or below `enter` and
+/// ends at or above `leave`. Both follow from `noise_rms`, the noise floor.
 #derive(Debug, Eq, ToJson)
 pub struct PauseReport {
   noise_rms : Double

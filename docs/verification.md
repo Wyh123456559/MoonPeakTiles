@@ -1,7 +1,9 @@
 # Verification
 
 Run these commands from the repository root with MoonBit 1.0.0-rc3. CI runs all
-of them. The scripts in `checks/` clean up their temporary files.
+of them on Linux and those without FFmpeg, npm or sha256sum on Windows as well.
+macOS has its own [workflow](../.github/workflows/macos.yml), which runs for
+pull requests and on demand because GitHub often has no free machine for it. The scripts in `checks/` clean up their temporary files.
 
 | Check | Independent reference | Needs |
 |---|---|---|
@@ -12,6 +14,7 @@ of them. The scripts in `checks/` clean up their temporary files.
 | `checks/encodings.mbtx` | Samples decoded by FFmpeg | FFmpeg |
 | `checks/rf64.mbtx` | Samples decoded by FFmpeg, frame count from ffprobe | FFmpeg |
 | `checks/interop.mbtx` | BBC waveform-data 4.5.2 | Node.js, npm |
+| `checks/site.mbtx` | Command line output for the same recording | Node.js |
 | `checks/piano.sha256` | Files written by an earlier revision | sha256sum |
 
 ## Command line
@@ -59,6 +62,18 @@ moon run --deny-warn checks/interop.mbtx -- ../bbc/node_modules/waveform-data
 The BBC library (LGPL-3.0, used for this test only) reads the `.dat` and `.json`
 files, compares all pixels and exports each format again. The exports convert
 back to the original bytes. This covers stereo and mono at 8 and 16 bits.
+
+## Browser demo
+
+```sh
+moon run --deny-warn checks/site.mbtx -- _site
+```
+
+The script writes the published form of the waveform inspector to `_site`. It
+then loads the module of that page in Node.js, passes the sample recording to it
+in the requested ranges and compares the exported BBC data with the file from
+the command line. Drawing and playback need a look in a browser. After a push to
+`main`, [another workflow](../.github/workflows/pages.yml) publishes the page.
 
 ## Packaged library
 

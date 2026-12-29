@@ -19,6 +19,9 @@ Requires MoonBit 1.0.0-rc3.
 - `peaks --help`, help for every command, `--version` and spelling suggestions.
 - `@disk.describe` returns the text of any error without source locations, and
   `AudioError` implements `Show`.
+- The waveform inspector opens WAV files, plays them, measures selections, lists
+  pauses and full-scale runs and exports BBC data and SVG. It is published at
+  <https://wyh123456559.github.io/MoonPeakTiles/>.
 - A quickstart example and guides whose code runs as tests.
 
 ### Changed

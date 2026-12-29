@@ -1,4 +1,6 @@
 ///|
+/// Run of frames [start,end) in which one channel, numbered from one, stays at
+/// or above the threshold. `peak` is its largest absolute sample.
 #derive(Debug, Eq, ToJson)
 pub struct Clip {
   channel : Int32
@@ -8,6 +10,7 @@ pub struct Clip {
 }
 
 ///|
+/// Search for sustained peaks that continues from one block to the next.
 struct ClipDetector {
   threshold : Double
   minimum : Int64

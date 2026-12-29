@@ -126,10 +126,10 @@ peaks convert piano.json copy.dat
 `convert` handles files from other tools with any number of frames per pixel, up
 to 40,000,000 bytes. `copy.dat` equals `piano.dat`.
 
-To inspect `piano.json`, run `moon build examples/viewer --target js` and open
-[the inspector](../examples/viewer/index.html) from the checkout. Zoom with the
-wheel, drag to select, switch to pan mode, isolate a channel or step through
-full-scale pixels. Files stay in the browser.
+The [waveform inspector](https://wyh123456559.github.io/MoonPeakTiles/) opens
+`piano.json`, `piano.dat` and WAV files in the browser. To run it from the
+checkout, build it with `moon build examples/viewer --target js --release` and
+open [examples/viewer/index.html](../examples/viewer/index.html).
 
 ## Small in-memory indexes
 

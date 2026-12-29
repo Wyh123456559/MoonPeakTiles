@@ -1,4 +1,5 @@
 ///|
+/// Quiet frames [start,end) of an index, in whole bins of 64 frames.
 #derive(Eq, Debug, ToJson)
 pub(all) struct Span {
   start : Int64

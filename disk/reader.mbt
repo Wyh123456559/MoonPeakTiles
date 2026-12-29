@@ -1,4 +1,6 @@
 ///|
+/// An open MPT2 file. Queries read the pages they need and check each of them.
+/// Call `close` when done.
 pub struct Reader {
   rate : Int32
   channels : Int32
@@ -13,6 +15,7 @@ pub struct Reader {
 }
 
 ///|
+/// Frames [start,end) with the extrema of each channel, one plotted column.
 #derive(Debug, Eq, ToJson)
 pub(all) struct Window {
   start : Int64
@@ -21,6 +24,7 @@ pub(all) struct Window {
 }
 
 ///|
+/// Open an index without a cache. Raises if the header or the length is wrong.
 pub async fn Reader::open(path : String) -> Reader {
   open_index(path, false)
 }
@@ -75,6 +79,7 @@ async fn open_index(
 }
 
 ///|
+/// Close the file. Closing twice is allowed, queries afterwards raise.
 pub fn Reader::close(self : Reader) -> Unit {
   if !self.closed {
     self.closed = true

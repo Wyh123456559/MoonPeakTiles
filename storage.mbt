@@ -41,6 +41,8 @@ fn sample(bytes : Bytes, offset : Int32) -> Double {
 }
 
 ///|
+/// Read an index written by `encode`. Raises if the length, the checksum or any
+/// value is invalid.
 pub fn PeakIndex::open(bytes : Bytes) -> PeakIndex raise {
   guard bytes.length() >= 20 && bytes[:4] == b"MPT1" else {
     fail("expected MPT1 header")

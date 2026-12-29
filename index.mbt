@@ -7,6 +7,7 @@ pub(all) struct Peak {
 }
 
 ///|
+/// Collects the extrema of every 64 frames for a `PeakIndex`.
 struct PeakBuilder {
   rate : Int32
   channels : Int32
@@ -15,6 +16,8 @@ struct PeakBuilder {
 }
 
 ///|
+/// Extrema at every zoom level, held in memory. Channels are interleaved in the
+/// samples and numbered by their position in `Column::peaks`.
 pub struct PeakIndex {
   rate : Int32
   channels : Int32
@@ -23,6 +26,7 @@ pub struct PeakIndex {
 }
 
 ///|
+/// Start an index for the given frames per second and 1 to 8 channels.
 pub fn PeakBuilder::new(rate : Int32, channels : Int32) -> PeakBuilder raise {
   guard rate > 0 && channels >= 1 && channels <= 8 else {
     fail("expected positive sample rate and 1..8 channels")

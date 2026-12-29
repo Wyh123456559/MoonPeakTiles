@@ -1,4 +1,6 @@
 ///|
+/// Levels, channel pairs, sustained peaks and pauses of one recording. `block` is
+/// the number of frames behind each level measurement.
 #derive(ToJson)
 pub struct Quality {
   rate : Int32

@@ -1,4 +1,6 @@
 ///|
+/// Levels of one channel, where 1.0 is full scale. `mean` is the DC offset and
+/// `crest` the ratio of peak to RMS. Values without meaning for silence are None.
 #derive(Debug, Eq)
 pub struct ChannelStats {
   mean : Double

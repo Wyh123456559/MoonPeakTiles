@@ -1,8 +1,8 @@
 # Library guide
 
-`Wyh123456559/peaktiles` works on samples that you supply and runs on Wasm,
-Wasm-GC, JS and native. Every example below is a test. To read WAV files or use
-indexes larger than memory, see the [disk guide](disk/README.mbt.md).
+`Wyh123456559/peaktiles` works on bytes and samples that you supply and runs on
+Wasm, Wasm-GC, JS and native. Every example below is a test. To work with files
+or with indexes larger than memory, see the [disk guide](disk/README.mbt.md).
 
 ## Build and query an index
 
@@ -34,6 +34,34 @@ test "find the loudest part of a recording" {
   // Indexes survive a round trip through bytes with a checksum.
   let copy = @peaktiles.PeakIndex::open(index.encode())
   assert_eq(copy.query(0, copy.frames, 2), columns)
+}
+```
+
+## Decode a WAV file
+
+`PeakIndex::from_wav` indexes a complete file held in memory. `WavReader` decodes
+a file of any size without reading it itself. It asks for byte ranges, which can
+come from a browser `Blob`, a network or an archive, and returns samples for as
+many builders as you need. The [waveform inspector](examples/viewer/main.mbt)
+uses it in the browser.
+
+```mbt check
+///|
+test "decode a recording in parts" {
+  // Four 8-bit mono frames at 8000 Hz.
+  let file = b"RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x40\x1f\x00\x00\x40\x1f\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\x00\x40\x80\xc0"
+  let reader = @peaktiles.WavReader::new(file.length().to_int64())
+  let samples = []
+  while reader.wants() is Some((offset, length)) {
+    let at = offset.to_int()
+    samples.append(reader.feed(file[at:at + length].to_owned()))
+  }
+  assert_eq(samples, [-1.0, -0.5, 0.0, 0.5])
+  guard reader.info() is Some(info) else { fail("no audio") }
+  assert_eq((info.rate, info.channels, info.frames), (8000, 1, 4L))
+
+  let index = @peaktiles.PeakIndex::from_wav(file)
+  assert_eq(index.query(0, 4, 1)[0].peaks, [{ low: -1.0, high: 0.5, }])
 }
 ```
 

@@ -6,6 +6,7 @@ priv struct Moment {
 }
 
 ///|
+/// Collects energy, sum and peak per block of frames for an `EnergyIndex`.
 struct EnergyBuilder {
   rate : Int32
   channels : Int32
@@ -15,6 +16,8 @@ struct EnergyBuilder {
 }
 
 ///|
+/// Level statistics of any range that is aligned to `block` frames, without a
+/// second pass over the samples.
 pub struct EnergyIndex {
   rate : Int32
   channels : Int32
@@ -88,6 +91,7 @@ pub fn EnergyBuilder::push(
 }
 
 ///|
+/// Snapshot of the blocks so far. The builder can receive more samples.
 pub fn EnergyBuilder::finish(self : EnergyBuilder) -> EnergyIndex raise {
   guard self.frames > 0L else { fail("no PCM frames") }
   let c = self.channels

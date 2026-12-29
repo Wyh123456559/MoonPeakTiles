@@ -9,9 +9,14 @@ decoding the audio again. An editor can zoom into a cut, a podcast player can
 draw an overview, and an annotation tool can jump to quiet passages, all from
 the same small file.
 
+**[Try it in the browser](https://wyh123456559.github.io/MoonPeakTiles/)** with
+the sample or your own WAV file, which is not uploaded.
+
+[![Waveform inspector with a measured selection](https://raw.githubusercontent.com/Wyh123456559/MoonPeakTiles/main/docs/inspector.jpg)](https://wyh123456559.github.io/MoonPeakTiles/)
+
 | Area | What it does |
 |---|---|
-| Input | RIFF and RF64 WAV, 1–8 channels, PCM 8/16/24/32-bit and 32-bit float, single files beyond 4 GiB |
+| Input | RIFF and RF64 WAV, 1–8 channels, PCM 8/16/24/32-bit and 32-bit float, files beyond 4 GiB and files written to a pipe |
 | Index | Exact signed minimum and maximum per channel in a pyramid of 64-frame bins, read page by page with checksums |
 | Queries | Frame or millisecond windows, batches of ranges, quiet spans, JSON and SVG output |
 | Editing | Append recordings, resume a session, preview a cut list, rebuild damaged zoom levels |
@@ -114,13 +119,13 @@ indexed 705600 frames
 
 | Package | Targets | Contents |
 |---|---|---|
-| `Wyh123456559/peaktiles` | Wasm, Wasm-GC, JS, native | In-memory indexes, measurements and BBC data from samples you supply |
-| `Wyh123456559/peaktiles/disk` | Wasm, native | WAV and RF64 decoding, paged indexes, everything that touches files |
+| `Wyh123456559/peaktiles` | Wasm, Wasm-GC, JS, native | WAV decoding from bytes, in-memory indexes, measurements and BBC data |
+| `Wyh123456559/peaktiles/disk` | Wasm, native | Paged indexes on disk, joined recordings, everything that touches files |
 
 The [library guide](guide.mbt.md) and the [disk guide](disk/README.mbt.md)
 contain examples that run as part of the test suite. The
 [review report](examples/review/main.mbt) and the
-[waveform inspector](examples/viewer/index.html) are complete applications.
+[waveform inspector](examples/viewer/main.mbt) are complete applications.
 
 ## Commands
 
@@ -163,8 +168,8 @@ moon run --deny-warn checks/cli.mbtx -- wasm
 
 Without a C compiler, leave out `native`. The last command runs every `peaks`
 command on the sample recording and checks the results. CI repeats all of this
-on Linux, macOS and Windows with MoonBit 1.0.0-rc3 and requires identical files
-from native and Wasm. [docs/verification.md](docs/verification.md) describes
+on Linux and Windows with MoonBit 1.0.0-rc3 and requires identical files from
+native and Wasm. The same steps run on macOS for pull requests and on demand. [docs/verification.md](docs/verification.md) describes
 the comparisons with FFmpeg and BBC waveform-data, the single file beyond
 4 GiB, older index files and the benchmark.
 
