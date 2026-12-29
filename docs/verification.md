@@ -79,7 +79,7 @@ the command line. Drawing and playback need a look in a browser. After a push to
 
 ```sh
 moon package
-moon run checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.2.0.zip wasm
+moon run checks/consumer.mbtx -- _build/publish/Wyh123456559-peaktiles-0.2.1.zip wasm
 ```
 
 The archive is extracted beside a new module that imports both public packages,

@@ -135,9 +135,9 @@ open [examples/viewer/index.html](../examples/viewer/index.html).
 
 ```sh
 peaks build examples/piano.wav piano.mpt
-peaks json piano.mpt 64 256 2 detail.json
-peaks svg piano.mpt 0 eof 960 overview.svg
-peaks pack piano.mpt piano.mpt2
+peaks json piano.mpt 64 256 2 small.json
+peaks svg piano.mpt 0 eof 960 small.svg
+peaks pack piano.mpt packed.mpt2
 ```
 
 These commands use the MPT1 format, which is loaded completely and limited to
@@ -149,7 +149,7 @@ Messages go to standard error. They name the segment and file and, where one
 exists, the byte offset of the problem:
 
 ```text
-peaks stream: segment 2 (take.wav), byte 20: format 6 with 8 bits is unsupported, expected PCM 8/16/24/32 or 32-bit float
+peaks stream: segment 2 (take.wav), byte 20: format 6 with 8 bits is unsupported, expected PCM up to 32 bits or 32-bit float
 ```
 
 In MoonBit, match `@disk.NonFinite` for the position of a NaN or infinite sample

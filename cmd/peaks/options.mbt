@@ -1,5 +1,5 @@
 ///|
-const VERSION = "0.2.0"
+const VERSION = "0.2.1"
 
 ///|
 fn one(name : String, about : String) -> @argparse.PositionArg {

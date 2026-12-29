@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+### Fixed
+
+- Integer PCM of any depth up to 32 bits is read with a plain header too, such as
+  12 or 20 bits. Before, such samples needed an extensible header.
+- `pauses` and `quality` stop with an error after 65536 pauses, like the other
+  event lists. `EnergyIndex::pauses` takes another `limit`.
+- Checkouts keep LF line endings on Windows, where formatting the sources could
+  make the command line check fail.
+
 ## 0.2.0
 
 Requires MoonBit 1.0.0-rc3.
