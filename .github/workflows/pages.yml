@@ -1,0 +1,40 @@
+name: Demo page
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    # Skipped until Settings > Pages has "GitHub Actions" as its source.
+    if: github.event.repository.has_pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f
+        with:
+          version: 1.0.0-rc3+59b6157b9
+          core-version: 1.0.0-rc3+59b6157b9
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: moon update
+      - run: moon run --deny-warn checks/site.mbtx -- _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

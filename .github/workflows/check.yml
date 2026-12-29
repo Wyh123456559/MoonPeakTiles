@@ -1,5 +1,13 @@
 name: Waveform checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner labels as a JSON array
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
@@ -7,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The pinned MoonBit SDK for Darwin requires arm64.
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # macos.yml runs the same steps on macOS.
+        os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -65,6 +73,9 @@ jobs:
           moon run examples/review --target native --deny-warn -- examples/piano.wav review-native.html
           cmp review.html review-native.html
           moon run examples/bench --target native --deny-warn -- examples/piano.wav 1
+
+      - name: Build the demo page and compare it with the command line
+        run: moon run --deny-warn checks/site.mbtx -- _site
 
       - name: Exchange both bit depths with BBC waveform-data
         if: runner.os == 'Linux'

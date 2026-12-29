@@ -1,0 +1,15 @@
+name: macOS checks
+# GitHub cancels a job when no arm64 machine becomes free within 15 minutes.
+# This separate workflow keeps such a shortage from hiding the other results.
+# Start it by hand on the Actions page, it also runs for pull requests.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    uses: ./.github/workflows/check.yml
+    with:
+      # The pinned MoonBit SDK for Darwin requires arm64.
+      os: '["macos-15"]'
